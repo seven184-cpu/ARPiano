@@ -1,0 +1,2280 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f19">
+<title>AR Paper-Piano Interactive Quest | ดนตรี ม.5 โรงเรียนไทรเดี่ยววิทยา</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+  :root {
+    --red: #e11d2e;
+    --red-d: #b3121f;
+    --gold: #f5c542;
+    --ink: #0b0f19;
+    --panel: #111827;
+    --line: #1f2937;
+    --ok: #10b981;
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--ink); color: #f3f4f6; min-height: 100vh; margin: 0; }
+  h1, h2, h3, h4, .ft { font-family: 'Kanit', sans-serif; }
+  .hidden { display: none !important; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .btn { font-family: 'Kanit', sans-serif; font-weight: 500; border-radius: 12px; padding: .6rem 1.1rem; font-size: .9rem; transition: background .15s, transform .05s, border-color .15s; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; cursor: pointer; border: 1px solid transparent; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-red { background: var(--red); color: #fff; } .btn-red:hover:not(:disabled) { background: var(--red-d); }
+  .btn-gold { background: var(--gold); color: #1a1405; } .btn-gold:hover:not(:disabled) { background: #e3b132; }
+  .btn-ghost { background: #1a2233; color: #d1d5db; border-color: #2a3447; } .btn-ghost:hover:not(:disabled) { background: #222c41; color: #fff; }
+  .input { width: 100%; background: #0b1220; border: 1px solid #263248; color: #fff; border-radius: 12px; padding: .65rem .9rem; font-size: 1rem; outline: none; }
+  .input:focus { border-color: var(--red); }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  label.lbl { display: block; font-size: .8rem; color: #9ca3af; margin-bottom: .25rem; }
+
+  /* แถบคีย์เปียโนแสดงความคืบหน้า 5 ภารกิจ */
+  .kstrip { display: flex; gap: 3px; align-items: flex-start; }
+  .kstrip i { display: block; width: 18px; height: 38px; border-radius: 0 0 5px 5px; background: linear-gradient(#f9fafb, #cfd4dc); box-shadow: inset 0 -3px 0 rgba(0,0,0,.12); }
+  .kstrip i.on { background: linear-gradient(#f87171, #b3121f); box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); transform: translateY(2px); }
+  .kstrip i.cur { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .kstrip.sm i { width: 12px; height: 24px; }
+
+  .bar { height: 6px; background: #0b1220; border-radius: 99px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--red)); transition: width .25s linear; }
+
+  .chip { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .6rem; border-radius: 99px; font-size: .8rem; font-weight: 600; border: 1px solid transparent; }
+  .chip.ok { background: #064e3b; color: #6ee7b7; border-color: #047857; }
+  .chip.bad { background: #7f1d1d; color: #fecaca; border-color: #b91c1c; }
+  .chip.warn { background: #78350f; color: #fde68a; border-color: #b45309; }
+  .chip.neutral { background: #1f2937; color: #d1d5db; border-color: #374151; }
+
+  #cam-wrap video, #cam-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+  /* คีย์บอร์ดจำลอง (โหมดทดสอบ) */
+  .sim-kb { position: relative; height: 125px; display: flex; border: 1px solid #263248; border-radius: 8px; overflow: hidden; background: #fff; user-select: none; }
+  .sim-w { flex: 1; border-right: 1px solid #cbd5e1; position: relative; cursor: pointer; background: linear-gradient(#fff, #eef0f3); transition: background .1s; }
+  .sim-w:active { background: #e2e8f0; }
+  .sim-b { position: absolute; top: 0; height: 62%; background: linear-gradient(#111827, #1f2937); border-radius: 0 0 5px 5px; z-index: 2; cursor: pointer; border: 1px solid #000; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
+  .sim-b:active { background: #374151; }
+  .sim-w span, .sim-b span { position: absolute; bottom: 5px; left: 0; right: 0; text-align: center; font: 700 .85rem 'Kanit'; pointer-events: none; }
+  .sim-w span { color: #b3121f; }
+  .sim-b span { color: #fcd34d; }
+  .sim-w i.key-hint { position: absolute; top: 5px; left: 0; right: 0; text-align: center; font: 500 .65rem 'Kanit'; color: #94a3b8; font-style: normal; pointer-events: none; }
+
+  #print-root { display: none; }
+  @media print {
+    body > *:not(#print-root) { display: none !important; }
+    #print-root { display: block !important; }
+    body { background: #fff !important; color: #000 !important; }
+    .tok-page { page-break-after: always; }
+    .tok-page:last-child { page-break-after: auto; }
+  }
+  .tok-page { padding: 10mm; display: grid; grid-template-columns: repeat(6, 26mm); gap: 3.5mm; align-content: start; }
+  .sheet-svg { display: block; background: #fff; max-width: 100%; height: auto; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .pop { animation: pop .25s ease-out; }
+</style>
+<style data-link-removed-style>a[data-link-removed],a[href*="zPythonSafez"]:not([onclick]){pointer-events:none!important;cursor:default!important;opacity:.6}</style></head>
+<body>
+
+<!-- แถบสลับโหมดทดสอบด่วน (ช่วยให้ครูสลับดูจอครู/นักเรียนได้ทันทีในหน้าเดียว) -->
+<header class="border-b border-gray-800 bg-gray-950/90 backdrop-blur sticky top-0 z-30">
+  <div class="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+    <a href="#home" class="flex items-center gap-2.5 text-sm font-semibold text-white hover:text-red-400 transition-colors">
+      <span class="w-7 h-7 rounded-full bg-red-600 flex items-center justify-center text-xs font-bold">🎹</span>
+      <span class="ft">AR Paper-Piano Quest</span>
+      <span class="hidden sm:inline text-xs text-gray-500 font-normal">· ดนตรี ม.5 รร.ไทรเดี่ยววิทยา</span>
+    </a>
+    <nav class="flex items-center gap-1.5 flex-wrap">
+      <a href="#home" id="nav-home" class="btn btn-ghost !py-1 !px-2.5 !text-xs">หน้าแรก</a>
+      <a href="#teacher" id="nav-teacher" class="btn btn-ghost !py-1 !px-2.5 !text-xs">📽️ จอครู</a>
+      <a href="#student" id="nav-student" class="btn btn-ghost !py-1 !px-2.5 !text-xs">📱 จอนักเรียน</a>
+      <a href="#print" id="nav-print" class="btn btn-ghost !py-1 !px-2.5 !text-xs">🖨️ พิมพ์อุปกรณ์</a>
+      <a href="#help" id="nav-help" class="btn btn-ghost !py-1 !px-2.5 !text-xs">💡 คู่มือ & จุดที่อัปเกรด</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ============ HOME ============ -->
+<section id="v-home" class="max-w-5xl mx-auto px-5 py-8 md:py-12">
+  <div class="flex items-center gap-4 mb-6">
+    <div class="w-16 h-16 rounded-full bg-gradient-to-br from-red-600 to-red-900 border-2 border-yellow-400 flex items-center justify-center shrink-0 shadow-lg">
+      <span class="text-3xl" role="img" aria-label="เปียโน">🎼</span>
+    </div>
+    <div>
+      <p class="text-sm text-gray-400">โรงเรียนไทรเดี่ยววิทยา · กลุ่มสาระการเรียนรู้ศิลปะ (ดนตรี) ม.5</p>
+      <h1 class="text-3xl md:text-5xl font-bold leading-tight">AR Paper-Piano <span class="text-red-500">Quest</span> <span class="text-xs align-middle chip ok ml-1">v2.0 อัปเกรดพร้อมใช้งาน</span></h1>
+    </div>
+  </div>
+  <p class="text-base md:text-lg text-gray-300 max-w-3xl mb-6">
+    ระบบตรวจคำตอบด้วยกล้องมือถือเมื่อนักเรียนแปะเบี้ยโน้ตลงบนโมเดลเปียโนกระดาษ หากถูกต้องส่งคะแนนไปที่ระบบหลักบนหน้าจอครูเพื่อแสดงคะแนนแต่ละกลุ่มทันที พร้อมเปลี่ยนโจทย์อัตโนมัติ (คลังโจทย์ 18 ด่าน สุ่มรอบละ 5 ข้อ เริ่มต้น 300 แต้ม หักวินาทีละ 1 แต้ม)
+  </p>
+
+  <div id="home-mode" class="mb-6"></div>
+
+  <!-- กล่องทดลองด่วนสำหรับครู -->
+  <div class="panel p-5 mb-8 border-red-500/40 bg-gradient-to-r from-gray-900 via-gray-900 to-red-950/30">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <span class="chip warn mb-2">⚡ โหมดทดลองใช้งานทันที (Quick Demo)</span>
+        <h2 class="text-lg font-semibold">ต้องการทดสอบระบบครบวงจร (จอครู + กลุ่มจำลอง + ทดลองวางโน้ต) ทันทีไหมครับ?</h2>
+        <p class="text-sm text-gray-400 mt-0.5">ระบบจะเปิดห้อง PIN <code class="text-yellow-300 font-mono">1069</code> สร้างกลุ่มตัวอย่าง 3 กลุ่ม และเปิดโหมดคีย์บอร์ดจำลองให้คุณครูกดทดสอบวางเบี้ยและดูคะแนนขึ้นบอร์ดสดได้ทันที</p>
+      </div>
+      <div class="flex gap-2 shrink-0 flex-wrap">
+        <button class="btn btn-gold" onclick="quickStartDemo('student')">🚀 เริ่มจำลองเป็นนักเรียน</button>
+        <button class="btn btn-red" onclick="quickStartDemo('teacher')">📽️ เปิดดูจอครู (Leaderboard)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-4">
+    <a href="#teacher" class="panel p-6 hover:border-red-500 transition-colors block">
+      <div class="text-3xl mb-2">📽️</div>
+      <h2 class="text-xl font-semibold mb-1">ครู: เปิดห้องแข่งขัน</h2>
+      <p class="text-sm text-gray-400">เปิดบนคอมพิวเตอร์ที่ต่อโปรเจกเตอร์ แสดงอันดับสด 3–6 กลุ่ม สุ่มโจทย์ 5 ข้อ และควบคุมเวลา</p>
+    </a>
+    <a href="#student" class="panel p-6 hover:border-red-500 transition-colors block">
+      <div class="text-3xl mb-2">📱</div>
+      <h2 class="text-xl font-semibold mb-1">นักเรียน: เข้าร่วมกลุ่ม</h2>
+      <p class="text-sm text-gray-400">ใช้มือถือ 1 เครื่องต่อกลุ่ม กรอก PIN แล้วส่องกระดาษเปียโน หรือใช้โหมดจำลอง</p>
+    </a>
+    <a href="#print" class="panel p-6 hover:border-red-500 transition-colors block">
+      <div class="text-3xl mb-2">🖨️</div>
+      <h2 class="text-xl font-semibold mb-1">พิมพ์อุปกรณ์ (อัปเกรด)</h2>
+      <p class="text-sm text-gray-400">โมเดลเปียโน A4 คีย์ดำขยายพิเศษ และเบี้ยโน้ต 18 ตัวพร้อมเส้นเล็งกึ่งกลาง</p>
+    </a>
+  </div>
+
+  <!-- สรุปจุดที่ได้รับการแก้ไขตามผลวิเคราะห์ -->
+  <div class="panel p-5 mt-8">
+    <h3 class="font-semibold text-base text-yellow-400 mb-3">🛠️ รายการปรับปรุงและแก้จุดบัคในเวอร์ชันนี้ (ตามผลการวิเคราะห์ทางเทคนิค)</h3>
+    <div class="grid md:grid-cols-2 gap-3 text-sm text-gray-300">
+      <div class="bg-black/30 p-3 rounded-xl border border-gray-800">
+        <p class="font-semibold text-white">1. แก้ปัญหาพิกัดคีย์ดำแคบ & เบี้ยเอียง (Hit-Box Tolerance)</p>
+        <p class="text-xs text-gray-400 mt-1">ขยายความกว้างคีย์ดำบนกระดาษจาก 26mm เป็น 28mm และเพิ่ม <b>Buffer Zone (+4.5mm)</b> สำหรับเบี้ยโน้ตชาร์ป/แฟลต (♯/♭) หากนักเรียนวางเบี้ยเหลื่อมขอบคีย์ดำ ระบบจะยังดูดเข้าคีย์ดำที่ถูกต้องโดยไม่หลุดไปคีย์ขาว</p>
+      </div>
+      <div class="bg-black/30 p-3 rounded-xl border border-gray-800">
+        <p class="font-semibold text-white">2. แก้ปัญหามือบังมุมกระดาษขณะวางเบี้ย (Anchor Memory 4.5s)</p>
+        <p class="text-xs text-gray-400 mt-1">เพิ่มระบบจำพิกัดมุมกระดาษชั่วคราว (Homography Persistence 4.5 วินาที) แม้จังหวะที่นักเรียนเอื้อมมือไปวางเบี้ยแล้วบัง QR มุมกระดาษไปชั่วขณะ กล้องที่ตั้งนิ่งไว้จะยังคงตรวจเบี้ยต่อได้โดยไม่หลุดโฟกัส</p>
+      </div>
+      <div class="bg-black/30 p-3 rounded-xl border border-gray-800">
+        <p class="font-semibold text-white">3. โหมดประหยัดพลังงานสำหรับมือถือรุ่นประหยัด (FPS & Resolution)</p>
+        <p class="text-xs text-gray-400 mt-1">เพิ่มปุ่มสลับความละเอียดกล้อง <b>HD / ประหยัดแบต (Eco 720p)</b> บนจอมือถือนักเรียน ลดอาการเครื่องร้อนและภาพกระตุกบนโทรศัพท์ระดับเริ่มต้น</p>
+      </div>
+      <div class="bg-black/30 p-3 rounded-xl border border-gray-800">
+        <p class="font-semibold text-white">4. เสียงเปียโนสังเคราะห์จริง & แสดงชื่อโน้ตภาษาอังกฤษบน AR</p>
+        <p class="text-xs text-gray-400 mt-1">เปลี่ยนเสียงบี๊บธรรมดาเป็นเสียงคอร์ดเปียโนตามความถี่โน้ตจริงของโจทย์ข้อนั้น (Web Audio Piano Synth) พร้อมแสดงป้ายกำกับตัวอักษรโน้ต (C, D, F#, Bb) และคีย์ที่ตรวจพบบนหน้าจอกล้อง AR ชัดเจน</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TEACHER ============ -->
+<section id="v-teacher" class="hidden max-w-7xl mx-auto px-4 md:px-6 py-5">
+  <div class="flex items-center justify-between mb-5 gap-3 flex-wrap">
+    <div class="flex items-center gap-3">
+      <a href="#home" class="btn btn-ghost !py-1.5 !px-3 text-sm">‹ หน้าแรก</a>
+      <h1 class="text-xl md:text-2xl font-bold">จอครู <span class="text-gray-500 font-normal text-base">AR Paper-Piano Quest</span></h1>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <div id="t-mode" class="text-xs"></div>
+      <a href="#student" class="btn btn-ghost !py-1 !px-3 text-xs">📱 สลับไปหน้านักเรียน (ทดสอบ)</a>
+    </div>
+  </div>
+
+  <!-- เปิดห้อง -->
+  <div id="t-setup" class="panel p-6 max-w-md mx-auto mt-6">
+    <h2 class="text-xl font-semibold mb-1">เปิดห้องเรียน</h2>
+    <p class="text-sm text-gray-400 mb-4">ตั้ง PIN 4–6 หลัก ถ้า PIN นี้มีห้องอยู่แล้ว ระบบจะกลับเข้าห้องเดิมโดยไม่ล้างคะแนน</p>
+    <label class="lbl" for="t-pin">PIN ห้องเรียน</label>
+    <input id="t-pin" class="input font-mono text-center text-2xl tracking-widest mb-4" inputmode="numeric" maxlength="6" value="1069">
+    <button class="btn btn-red w-full" onclick="teacherOpen()">เปิดห้องแข่งขัน</button>
+    <p id="t-setup-err" class="text-sm text-red-400 mt-3 hidden"></p>
+  </div>
+
+  <!-- ห้องที่เปิดแล้ว -->
+  <div id="t-room" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <div class="lg:col-span-8 flex flex-col gap-5">
+      <div class="panel p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="t-status" class="chip neutral">รอสมาชิก</span>
+            <span id="t-round-badge" class="chip neutral">รอบที่ 1</span>
+          </div>
+          <p id="t-summary" class="text-sm text-gray-400 mt-2"></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="t-btn-demo-teams" class="btn btn-ghost text-xs" onclick="teacherAddDemoTeams()">+ เพิ่มกลุ่มจำลอง (ครบ 3 กลุ่ม)</button>
+          <button id="t-btn-start" class="btn btn-red" onclick="teacherStart()">▶ เริ่มการแข่งขัน</button>
+          <button id="t-btn-end" class="btn btn-gold" onclick="teacherEnd()">🏁 จบเกมและประกาศผล</button>
+          <button id="t-btn-new" class="btn btn-ghost" onclick="teacherNewRound()">🔀 รอบใหม่</button>
+        </div>
+      </div>
+
+      <div class="panel p-4">
+        <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <h2 class="font-semibold flex items-center gap-2">🏆 กระดานคะแนนสด (Real-time Leaderboard 3–6 กลุ่ม)</h2>
+          <span class="text-xs text-gray-400">เริ่มต้นข้อละ 300 แต้ม · หักวินาทีละ 1 แต้ม</span>
+        </div>
+        <div id="t-board" class="flex flex-col gap-2.5 min-h-[220px]"></div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-4 flex flex-col gap-5">
+      <div class="panel p-4">
+        <div class="flex flex-col gap-3">
+          <div class="flex items-start gap-4">
+            <div id="t-qr" class="bg-white p-2 rounded-lg w-28 h-28 shrink-0 flex items-center justify-center"></div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs text-gray-400">สแกนเพื่อเข้าร่วมห้องเรียน</p>
+              <p class="font-mono text-4xl font-bold text-yellow-400 tracking-widest leading-tight mt-0.5" id="t-pin-show">----</p>
+              <p class="text-[11px] text-gray-400 mt-1 break-all" id="t-link-show"></p>
+            </div>
+          </div>
+          <div id="t-local-warn" class="hidden text-[11.5px] text-yellow-400 bg-yellow-950/40 p-2.5 rounded-lg border border-yellow-800/40 leading-relaxed">
+            ⚠️ <b>เล่นแบบ Sandbox หรือ Local File:</b> สแกนข้ามเครื่องไม่ได้เพราะระบบรันอยู่ในที่จำกัด กรุณาให้นักเรียนพิมพ์ URL หรือกรอก PIN <span class="text-white font-mono font-bold" id="t-warn-pin">1069</span> บนเบราว์เซอร์อุปกรณ์เดียวกัน หรืออัปโหลดขึ้นเว็บโฮสติ้งจริง (เช่น GitHub Pages) เพื่อให้สแกนข้ามเครื่องได้ 100%
+          </div>
+        </div>
+      </div>
+
+      <div class="panel p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold text-sm">โจทย์ 5 ข้อรอบนี้ (สุ่มจากคลัง 18 ด่าน)</h3>
+          <div class="flex gap-1">
+            <button id="t-btn-reroll" class="btn btn-ghost !py-1 !px-2 text-xs" onclick="teacherReroll()">🎲 สุ่มใหม่</button>
+            <button id="t-btn-answers" class="btn btn-ghost !py-1 !px-2 text-xs" onclick="toggleAnswers()">👁 เฉลย</button>
+          </div>
+        </div>
+        <ol id="t-missions" class="text-sm flex flex-col gap-2"></ol>
+      </div>
+
+      <div class="panel p-4 text-sm flex flex-col gap-3">
+        <h3 class="font-semibold">ตั้งค่าการแข่งขัน</h3>
+        <div>
+          <label class="lbl" for="t-hint">ตัวช่วยแสดงตัวอักษรโน้ตบนจอนักเรียน</label>
+          <select id="t-hint" class="input !py-2 text-sm" onchange="teacherSetting()">
+            <option value="show">แสดงโน้ตตั้งแต่เริ่ม (โหมดฝึกหัด)</option>
+            <option value="hint">ใบ้โน้ตหลังผ่านไป 90 วินาที</option>
+            <option value="hide">ไม่แสดงโน้ต ต้องคิดเอง (โหมดท้าทาย)</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 text-gray-300 cursor-pointer">
+          <input id="t-sim" type="checkbox" onchange="teacherSetting()">
+          <span>อนุญาตคีย์บอร์ดจำลองบนมือถือ (ใช้ฝึก/ทดสอบไร้กระดาษ)</span>
+        </label>
+      </div>
+
+      <div id="t-approvals-box" class="panel p-4 hidden border-yellow-500/60">
+        <h3 class="font-semibold text-sm mb-2 text-yellow-300">🙋 นักเรียนขอให้ครูช่วยตรวจ</h3>
+        <div id="t-approvals" class="flex flex-col gap-2"></div>
+      </div>
+
+      <div class="panel p-4">
+        <h3 class="font-semibold text-sm mb-2">เหตุการณ์ล่าสุด</h3>
+        <div id="t-feed" class="h-36 overflow-y-auto text-xs text-gray-400 flex flex-col gap-1.5"></div>
+      </div>
+
+      <button class="btn btn-ghost text-xs" onclick="teacherClearTeams()">🗑 ล้างรายชื่อกลุ่มทั้งหมดในห้องนี้</button>
+    </div>
+  </div>
+
+  <!-- นับถอยหลังเริ่มเกม -->
+  <div id="t-countdown" class="hidden fixed inset-0 z-50 bg-black/85 flex-col items-center justify-center" style="display:none">
+    <p class="text-gray-400 mb-2 text-xl">เตรียมพร้อมเริ่มภารกิจ</p>
+    <p id="t-countdown-n" class="ft text-[10rem] md:text-[12rem] font-bold text-yellow-400 leading-none pop">3</p>
+  </div>
+
+  <!-- หน้าต่างสรุปผลและจัดอันดับ -->
+  <div id="t-results" class="hidden fixed inset-0 z-40 bg-black/90 overflow-y-auto p-4 md:p-10">
+    <div class="max-w-4xl mx-auto">
+      <div class="flex items-center justify-between mb-6 flex-wrap gap-2">
+        <div>
+          <span class="chip ok mb-1">ประกาศผลการแข่งขัน</span>
+          <h2 class="text-3xl font-bold">🏁 สรุปผลคะแนนและจัดอันดับกลุ่ม</h2>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button class="btn btn-gold" onclick="copyResultsText()">📋 คัดลอกตารางคะแนน</button>
+          <button class="btn btn-ghost" onclick="closeResults()">ปิดหน้าต่าง</button>
+          <button class="btn btn-red" onclick="teacherNewRound()">🔀 เริ่มรอบใหม่</button>
+        </div>
+      </div>
+      <div id="t-podium" class="grid grid-cols-3 gap-3 items-end mb-8"></div>
+      <div id="t-result-table" class="panel p-4 overflow-x-auto"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STUDENT ============ -->
+<section id="v-student" class="hidden max-w-md mx-auto px-3 pb-12 pt-3">
+  <div class="flex items-center justify-between py-2 mb-2">
+    <a href="#home" class="text-sm text-gray-400 hover:text-white">‹ หน้าแรก</a>
+    <span class="ft font-semibold text-sm">📱 จอนักเรียน · AR Scanner</span>
+    <a href="#teacher" class="text-xs text-yellow-400 hover:underline">ดูจอครู ›</a>
+  </div>
+
+  <!-- ลงทะเบียนเข้าห้อง -->
+  <div id="s-join" class="panel p-5 flex flex-col gap-4">
+    <div>
+      <h2 class="text-xl font-semibold">เข้าร่วมแข่งขัน</h2>
+      <p class="text-sm text-gray-400">ใช้มือถือ 1 เครื่องต่อกลุ่ม กรอก PIN จากหน้าจอครู</p>
+    </div>
+    <div>
+      <label class="lbl" for="s-pin">PIN ห้องเรียน</label>
+      <input id="s-pin" class="input font-mono text-center text-xl tracking-widest" inputmode="numeric" maxlength="6" value="1069">
+    </div>
+    <div>
+      <label class="lbl" for="s-name">ชื่อกลุ่ม</label>
+      <input id="s-name" class="input" maxlength="20" placeholder="เช่น ทีมโน้ตทอง ม.5/1">
+    </div>
+    <div>
+      <span class="lbl">เลือกมาสคอตประจำกลุ่ม</span>
+      <div id="s-avatars" class="grid grid-cols-4 gap-2"></div>
+    </div>
+    <button class="btn btn-red w-full" onclick="studentJoin(false)">ลงทะเบียนเข้าห้อง</button>
+    <p id="s-join-err" class="text-sm text-red-400 hidden"></p>
+  </div>
+
+  <!-- แถบข้อมูลกลุ่ม -->
+  <div id="s-bar" class="hidden panel p-3 mb-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span id="s-av" class="text-2xl"></span>
+      <div class="min-w-0">
+        <p id="s-teamname" class="font-semibold truncate"></p>
+        <p id="s-rank" class="text-xs text-gray-400"></p>
+      </div>
+    </div>
+    <div class="text-right">
+      <p id="s-score" class="ft text-2xl font-bold text-yellow-400 leading-none">0</p>
+      <p class="text-[11px] text-gray-500">คะแนนสะสม</p>
+    </div>
+  </div>
+
+  <!-- กล้อง AR และคีย์บอร์ดจำลอง -->
+  <div id="s-cam" class="hidden">
+    <div id="cam-wrap" class="relative bg-black rounded-2xl overflow-hidden border border-gray-800" style="aspect-ratio:16/9">
+      <video id="cam" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+      <div id="cam-idle" class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center bg-gray-950">
+        <p class="text-sm text-gray-300">เปิดกล้องหลัง แล้วส่องให้เห็นโมเดลเปียโนกระดาษ (เห็น QR มุมอย่างน้อย 3 มุม)</p>
+        <div class="flex gap-2 flex-wrap justify-center">
+          <button class="btn btn-red" onclick="startCamera()">📷 เปิดกล้อง AR</button>
+          <button id="btn-idle-sim" class="btn btn-gold hidden" onclick="toggleSim()">🎹 ใช้คีย์บอร์ดจำลอง</button>
+        </div>
+        <p id="cam-err" class="text-xs text-red-400 hidden"></p>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between mt-2 gap-1.5 flex-wrap">
+      <span id="cam-status" class="chip neutral">ยังไม่เปิดกล้อง</span>
+      <div class="flex gap-1.5 flex-wrap">
+        <button id="btn-eco" class="btn btn-ghost !py-1 !px-2.5 text-xs hidden" onclick="toggleEcoMode()" title="ลดความละเอียดภาพเพื่อลดเครื่องร้อนบนมือถือรุ่นเก่า">⚡ โหมดปกติ (HD)</button>
+        <button id="btn-flip" class="btn btn-ghost !py-1 !px-2.5 text-xs hidden" onclick="flipCamera()">🔄 สลับกล้อง</button>
+        <button id="btn-sim" class="btn btn-ghost !py-1 !px-2.5 text-xs hidden" onclick="toggleSim()">🧪 โหมดจำลอง</button>
+      </div>
+    </div>
+
+    <div id="sim-board" class="hidden panel p-3 mt-2 border-yellow-500/40">
+      <div class="flex items-center justify-between mb-1.5">
+        <p class="text-xs text-yellow-300 font-medium">🎹 โหมดจำลองเปียโนกระดาษ: แตะคีย์เพื่อวางเบี้ย (คีย์ดำแตะซ้ำเพื่อสลับ ♯ / ♭)</p>
+        <button class="btn btn-ghost !py-0.5 !px-2 text-[11px]" onclick="clearSim()">ล้างเบี้ย</button>
+      </div>
+      <div id="sim-kb" class="sim-kb"></div>
+    </div>
+  </div>
+
+  <!-- รอครูเริ่มเกม -->
+  <div id="s-wait" class="hidden panel p-5 mt-3 text-center">
+    <p class="text-4xl mb-2">⏳</p>
+    <h3 class="text-lg font-semibold">รอครูกดเริ่มการแข่งขัน</h3>
+    <p class="text-sm text-gray-400 mt-1">ระหว่างนี้ลองเปิดกล้องส่องกระดาษเปียโนให้ขึ้นป้ายสีเขียว หรือเปิดโหมดจำลองเพื่อซ้อมวางโน้ตได้ครับ</p>
+    <p id="s-wait-teams" class="text-sm text-gray-300 mt-3"></p>
+  </div>
+
+  <!-- กำลังทำภารกิจ -->
+  <div id="s-play" class="hidden mt-3 flex flex-col gap-3">
+    <div class="panel p-4">
+      <div class="flex items-center justify-between mb-1">
+        <span id="m-num" class="text-sm text-red-400 font-semibold">ภารกิจที่ 1/5</span>
+        <span id="m-tier" class="chip neutral">ง่าย</span>
+      </div>
+      <h2 id="m-name" class="text-xl font-semibold leading-snug"></h2>
+      <div id="m-notes" class="mt-2 flex flex-wrap gap-1.5 min-h-[1.75rem]"></div>
+      <div class="flex items-end justify-between mt-3">
+        <div>
+          <p id="m-points" class="ft text-5xl font-bold text-yellow-400 leading-none">300</p>
+          <p class="text-xs text-gray-400 mt-1">แต้มที่จะได้ (หักวินาทีละ 1 คะแนน)</p>
+        </div>
+        <div class="text-right">
+          <p id="m-left" class="font-mono text-lg text-gray-200">5:00</p>
+          <p class="text-[11px] text-gray-500">เวลาคงเหลือ</p>
+        </div>
+      </div>
+      <div class="bar mt-3"><i id="m-bar" style="width:100%"></i></div>
+    </div>
+
+    <div class="panel p-4">
+      <div class="flex items-center justify-between mb-1.5">
+        <p class="text-xs text-gray-400">การประมวลผลเบี้ยสัญกรณ์บนโมเดลเปียโน (Real-time Detection)</p>
+        <span id="m-hold-progress" class="text-xs text-emerald-400 font-medium"></span>
+      </div>
+      <div id="m-detect" class="flex flex-wrap gap-1.5 min-h-[1.75rem]"></div>
+      <p id="m-feedback" class="text-sm text-gray-300 mt-2"></p>
+    </div>
+
+    <div class="flex items-center justify-between gap-2">
+      <button id="btn-approval" class="btn btn-ghost text-xs" onclick="requestApproval()">🙋 กล้องอ่านไม่ติด ขอครูช่วยตรวจ</button>
+      <span id="approval-state" class="text-xs text-yellow-300"></span>
+    </div>
+  </div>
+
+  <!-- สรุปผลเมื่อผ่านครบ 5 ภารกิจ -->
+  <div id="s-done" class="hidden panel p-5 mt-3 text-center">
+    <p id="d-emoji" class="text-5xl mb-2">👑</p>
+    <h3 id="d-title" class="text-xl font-semibold">ผ่านครบ 5 ภารกิจ!</h3>
+    <p id="d-sub" class="text-sm text-gray-400 mb-3"></p>
+    <p id="d-score" class="ft text-5xl font-bold text-yellow-400"></p>
+    <p id="d-time" class="text-sm text-gray-400 mb-4"></p>
+    <div class="text-left bg-black/30 rounded-xl p-3 border border-gray-800">
+      <p class="text-xs font-semibold text-gray-400 mb-2">ประวัติเวลาและคะแนนแต่ละภารกิจ</p>
+      <div id="d-table" class="text-sm flex flex-col gap-1.5"></div>
+    </div>
+  </div>
+
+  <!-- คั่นระหว่างข้อ -->
+  <div id="s-gap" class="hidden fixed inset-0 z-50 bg-black/85 flex-col items-center justify-center text-center p-6" style="display:none">
+    <p id="gap-result" class="text-xl font-semibold text-emerald-400 mb-3 pop"></p>
+    <p id="gap-title" class="text-gray-400">ภารกิจถัดไปเริ่มใน</p>
+    <p id="gap-n" class="ft text-8xl font-bold text-yellow-400 leading-none my-2">3</p>
+    <p class="text-xs text-gray-400 mt-4">หยิบเบี้ยข้อเก่าออกจากกระดาษเปียโนให้หมดก่อนนะครับ</p>
+  </div>
+</section>
+
+<!-- ============ PRINT ============ -->
+<section id="v-print" class="hidden max-w-5xl mx-auto px-4 py-6">
+  <div class="flex items-center justify-between gap-3 mb-5 flex-wrap">
+    <div class="flex items-center gap-3">
+      <a href="#home" class="btn btn-ghost !py-1.5 !px-3 text-sm">‹ หน้าแรก</a>
+      <h1 class="text-2xl font-bold">พิมพ์อุปกรณ์ (รุ่นปรับปรุงความแม่นยำคีย์ดำ)</h1>
+    </div>
+    <span class="chip ok">อัปเกรดเพิ่มจุดเล็งกึ่งกลางคีย์ดำ & ขยายขนาด QR</span>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-5">
+    <div class="panel p-5 flex flex-col gap-3">
+      <h2 class="font-semibold text-lg">1) โมเดลเปียโนกระดาษ (A4 แนวนอน)</h2>
+      <p class="text-sm text-gray-400">มี QR ที่มุมทั้ง 4 (ขยายขนาดเป็น 26mm เพื่อจับโฟกัสไวขึ้น) และเพิ่ม<b>กรอบประจุดวางเบี้ยบนคีย์ดำ</b>เพื่อลดความคลาดเคลื่อนเวลาแปะเบี้ย ♯ / ♭</p>
+      <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+        <input type="checkbox" id="pr-labels">
+        <span>แสดงตัวอักษรชื่อโน้ตบนทุกคีย์ (ค่าเริ่มต้น: แสดงเฉพาะคีย์ C และจุดเล็งคีย์ดำ)</span>
+      </label>
+      <button class="btn btn-red" onclick="printSheet('piano')">🖨️ สั่งพิมพ์โมเดลเปียโน (A4 แนวนอน)</button>
+    </div>
+
+    <div class="panel p-5 flex flex-col gap-3">
+      <h2 class="font-semibold text-lg">2) เบี้ยสัญกรณ์โน้ต 18 ตัว (A4 แนวตั้ง)</h2>
+      <p class="text-sm text-gray-400">ชุดละ 18 ตัว (C, C♯, D♭, D, D♯, E♭, E, F, F♯, G♭, G, G♯, A♭, A, A♯, B♭, B, C′) แนะนำให้พิมพ์ลง<b>กระดาษการ์ดขาวด้าน 180 แกรม</b> เพื่อลดแสงสะท้อน</p>
+      <div class="flex items-center gap-2">
+        <label for="pr-sets" class="text-sm text-gray-300">จำนวนชุดที่จะพิมพ์ (1 ชุดต่อกลุ่ม):</label>
+        <input id="pr-sets" type="number" min="1" max="12" value="6" class="input !w-24 !py-1.5">
+      </div>
+      <button class="btn btn-red" onclick="printSheet('tokens')">🖨️ สั่งพิมพ์เบี้ยโน้ต (A4 แนวตั้ง)</button>
+    </div>
+  </div>
+
+  <div class="panel p-4 mt-5">
+    <h3 class="font-semibold mb-2 text-sm text-gray-300">ตัวอย่างแผ่นเปียโนและเบี้ยโน้ต 18 ตัว (สร้างด้วย SVG คมชัดทุกระดับการพิมพ์)</h3>
+    <div id="pr-preview" class="overflow-x-auto bg-white rounded-xl p-4 text-black"></div>
+  </div>
+</section>
+
+<!-- ============ HELP ============ -->
+<section id="v-help" class="hidden max-w-4xl mx-auto px-4 py-6">
+  <div class="flex items-center gap-3 mb-5">
+    <a href="#home" class="btn btn-ghost !py-1.5 !px-3 text-sm">‹ หน้าแรก</a>
+    <h1 class="text-2xl font-bold">คู่มือการติดตั้ง & รายละเอียดการแก้จุดบัค</h1>
+  </div>
+  <div id="help-body" class="flex flex-col gap-4 text-gray-300 text-[15px] leading-relaxed"></div>
+</section>
+
+<!-- In-page Confirmation Modal (แทนที่ confirm() ของเบราว์เซอร์เพื่อให้ทำงานในทุกสภาพแวดล้อม) -->
+<div id="confirm-modal" class="hidden fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4" style="display:none">
+  <div class="panel p-6 max-w-sm w-full border-gray-700 shadow-2xl">
+    <h3 id="confirm-title" class="text-lg font-semibold mb-2">ยืนยันการทำรายการ</h3>
+    <p id="confirm-msg" class="text-sm text-gray-300 mb-5"></p>
+    <div class="flex justify-end gap-2">
+      <button id="confirm-no" class="btn btn-ghost !py-1.5 !px-4 text-sm">ยกเลิก</button>
+      <button id="confirm-yes" class="btn btn-red !py-1.5 !px-4 text-sm">ยืนยัน</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-gray-100 text-gray-900 px-4 py-2.5 rounded-xl shadow-xl text-sm font-medium max-w-[90vw] text-center"></div>
+<div id="print-root"></div>
+
+<script>
+'use strict';
+
+/* ================= CORE (ตรรกะหลัก & การคำนวณพิกัด AR ที่อัปเกรดแล้ว) ================= */
+const CFG = {
+  MISSION_COUNT: 5,
+  MISSION_SECONDS: 300,
+  MAX_POINTS: 300,
+  GAP_MS: 2500,
+  START_COUNTDOWN_MS: 3500,
+  HINT_AFTER_SEC: 90,
+  STABLE_MS: 750,
+  STABLE_SCANS: 3,
+  MAX_TEAMS: 6,
+  ANCHOR_HOLD_MS: 4500, // จำพิกัดมุมกระดาษไว้นาน 4.5 วินาทีเผื่อมือนักเรียนบังมุมขณะวางเบี้ย
+  BLACK_KEY_PAD_MM: 4.5 // ขยายรัศมีดูดพิกัดคีย์ดำด้านละ 4.5 มม. แก้ปัญหาแปะเบี้ย #/b เอียง
+};
+
+/* เบี้ยโน้ตทั้งหมด 18 ตัว (C' = C เสียงสูงที่คีย์ขวาสุด) */
+const TOKENS = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B',"C'"];
+const tokenLabel = t => t.replace('#','♯').replace(/^([A-G])b$/, '$1♭');
+const isAccidental = t => t.includes('#') || /^[A-G]b$/.test(t);
+
+/* ความถี่เสียงโน้ตเปียโนจริง (C4 - C5) สำหรับเล่นเสียงเมื่อตอบถูก */
+const NOTE_FREQ = {
+  'C': 261.63, 'C#': 277.18, 'Db': 277.18,
+  'D': 293.66, 'D#': 311.13, 'Eb': 311.13,
+  'E': 329.63,
+  'F': 349.23, 'F#': 369.99, 'Gb': 369.99,
+  'G': 392.00, 'G#': 415.30, 'Ab': 415.30,
+  'A': 440.00, 'A#': 466.16, 'Bb': 466.16,
+  'B': 493.88, "C'": 523.25
+};
+
+/* ---------- เรขาคณิตกระดาษ (หน่วย mm, A4 แนวนอน 297x210) ---------- */
+/* อัปเกรด: ขยายคีย์ดำจาก 26mm เป็น 28mm และขนาด QR มุมกระดาษจาก 24mm เป็น 26mm */
+const SHEET = { w: 297, h: 210 };
+const KB = { x0: 10, y0: 42, w: 277, h: 126, whites: 8, bw: 28, bh: 82 };
+KB.kw = KB.w / KB.whites;
+const ANCHOR = { size: 26, centers: { A1: [24,24], A2: [273,24], A3: [273,186], A4: [24,186] } };
+
+function anchorPaperCorners(id) {
+  const [cx, cy] = ANCHOR.centers[id], r = ANCHOR.size / 2;
+  return [[cx-r,cy-r],[cx+r,cy-r],[cx+r,cy+r],[cx-r,cy+r]]; // TL,TR,BR,BL
+}
+
+const KEYS = [];
+['C','D','E','F','G','A','B',"C2"].forEach((id, i) => KEYS.push({
+  id, black: false, accepts: id === 'C2' ? ["C'"] : [id],
+  rect: { x: KB.x0 + i*KB.kw, y: KB.y0, w: KB.kw, h: KB.h }
+}));
+
+[
+  {id:'Db', after:0, accepts:['C#','Db']},
+  {id:'Eb', after:1, accepts:['D#','Eb']},
+  {id:'Gb', after:3, accepts:['F#','Gb']},
+  {id:'Ab', after:4, accepts:['G#','Ab']},
+  {id:'Bb', after:5, accepts:['A#','Bb']}
+].forEach(b => {
+  const cx = KB.x0 + (b.after+1)*KB.kw;
+  KEYS.push({
+    id: b.id,
+    black: true,
+    accepts: b.accepts,
+    rect: { x: cx - KB.bw/2, y: KB.y0, w: KB.bw, h: KB.bh }
+  });
+});
+
+const keyById = id => KEYS.find(k => k.id === id);
+const inRect = (x, y, r, pad = 0) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
+
+/* อัปเกรดฟังก์ชัน hitKey: หากเบี้ยเป็นโน้ตชาร์ป/แฟลต (#/b) จะใช้รัศมีดูดเข้าคีย์ดำ (BLACK_KEY_PAD_MM)
+   เพื่อแก้ปัญหาที่นักเรียนแปะเบี้ยเอียงไปโดนขอบคีย์ขาว */
+function hitKey(x, y, token = '') {
+  if (token && isAccidental(token)) {
+    let bestBlack = null, bestDist = 1e9;
+    for (const k of KEYS) {
+      if (k.black && inRect(x, y, k.rect, CFG.BLACK_KEY_PAD_MM)) {
+        const cx = k.rect.x + k.rect.w / 2, cy = k.rect.y + k.rect.h / 2;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < bestDist) { bestDist = d; bestBlack = k.id; }
+      }
+    }
+    if (bestBlack) return bestBlack;
+  }
+  for (const k of KEYS) if (k.black && inRect(x, y, k.rect, 1.5)) return k.id;
+  for (const k of KEYS) if (!k.black && inRect(x, y, k.rect, 2.0)) return k.id;
+  return null;
+}
+
+function parsePayload(s) {
+  if (typeof s !== 'string' || !s.startsWith('APQ:')) return null;
+  const rest = s.slice(4);
+  const m = /^(A[1-4])(:|$)/.exec(rest);
+  if (m) return { kind: 'anchor', id: m[1] };
+  if (TOKENS.includes(rest)) return { kind: 'token', token: rest };
+  return null;
+}
+
+/* ---------- คลังภารกิจ 18 ด่าน (Easy - Hard, 4-6 ตัวโน้ต, ผสม Natural, Sharp #, Flat b) ---------- */
+const TIER_NAME = { 1: 'ง่าย (Easy)', 2: 'ปานกลาง (Medium)', 3: 'ท้าทาย (Hard)' };
+const MISSIONS = [
+  { id: 1,  tier: 1, name: '4 โน้ตแรกของบันไดเสียง C Major',          tokens: ['C','D','E','F'] },
+  { id: 2,  tier: 1, name: 'คอร์ด C Major (4 โน้ต ทบ C เสียงสูง)',    tokens: ['C','E','G',"C'"] },
+  { id: 3,  tier: 1, name: 'คอร์ด F Major (4 โน้ต C-F-A-C′)',        tokens: ['C','F','A',"C'"] },
+  { id: 4,  tier: 1, name: 'คอร์ด G Major และโน้ต A (G6)',           tokens: ['G','B','D','A'] },
+  { id: 5,  tier: 1, name: 'คอร์ด D Minor (4 โน้ต D-F-A-C′)',        tokens: ['D','F','A',"C'"] },
+  { id: 6,  tier: 1, name: 'คอร์ด A Minor (4 โน้ต C-E-A-C′)',        tokens: ['C','E','A',"C'"] },
+  { id: 7,  tier: 2, name: '4 โน้ตแรกของบันไดเสียง G Major (มี F♯)',   tokens: ['G','A','B','F#'] },
+  { id: 8,  tier: 2, name: 'คอร์ด D Major 7th (ผสม F♯ และ C♯)',       tokens: ['D','F#','A','C#'] },
+  { id: 9,  tier: 2, name: '4 โน้ตแรกของบันไดเสียง D Major',          tokens: ['D','E','F#','G'] },
+  { id: 10, tier: 2, name: 'คอร์ด A Major 7th (ผสม C♯ และ G♯)',       tokens: ['A','C#','E','G#'] },
+  { id: 11, tier: 2, name: '4 โน้ตแรกของบันไดเสียง F Major (มี B♭)',   tokens: ['F','G','A','Bb'] },
+  { id: 12, tier: 2, name: 'คอร์ด E♭ Major 7th (ผสม E♭ และ B♭)',      tokens: ['Eb','G','Bb','D'] },
+  { id: 13, tier: 3, name: 'คอร์ด B♭ Major 9th (5 โน้ต)',            tokens: ['C','D','F','Bb',"C'"] },
+  { id: 14, tier: 3, name: 'บันไดเสียง C Pentatonic Minor (5 โน้ต)',  tokens: ['C','Eb','F','G','Bb'] },
+  { id: 15, tier: 3, name: 'บันไดเสียง G Minor (5 โน้ตแรก)',          tokens: ['G','A','Bb','C','D'] },
+  { id: 16, tier: 3, name: 'คอร์ด F♯ Minor 7th และ B (5 โน้ต)',      tokens: ['F#','A','C#','E','B'] },
+  { id: 17, tier: 3, name: '5 โน้ตผสม Natural และ Sharp (C-D-E-F♯-G♯)', tokens: ['C','D','E','F#','G#'] },
+  { id: 18, tier: 3, name: 'บันไดเสียง C Minor (6 โน้ตแรก)',          tokens: ['C','D','Eb','F','G','Ab'] }
+];
+
+const missionById = id => MISSIONS.find(m => m.id === Number(id));
+function shuffle(a, rng) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* สุ่มดึงมาครั้งละ 5 ภารกิจ เรียงลำดับจากง่ายไปยาก (Easy 2 -> Medium 2 -> Hard 1) ให้ทุกกลุ่มใช้ชุดเดียวกัน */
+function pickMissions(rng = Math.random) {
+  const by = t => shuffle(MISSIONS.filter(m => m.tier === t), rng);
+  return [...by(1).slice(0,2), ...by(2).slice(0,2), ...by(3).slice(0,1)].map(m => m.id);
+}
+
+const toArr = x => Array.isArray(x) ? x.filter(v => v != null)
+  : (x && typeof x === 'object') ? Object.keys(x).sort((a,b) => a-b).map(k => x[k]) : [];
+
+/* ---------- ตรวจคำตอบ ---------- */
+function evaluate(placements, mission) {
+  const need = mission.tokens, seen = {};
+  const correct = [], misplaced = [], extra = [];
+  for (const p of placements) {
+    if (!p.keyId || seen[p.token]) continue;
+    seen[p.token] = true;
+    const key = keyById(p.keyId);
+    const rightKey = !!key && key.accepts.includes(p.token);
+    if (need.includes(p.token)) (rightKey ? correct : misplaced).push(p.token);
+    else extra.push(p.token);
+  }
+  const missing = need.filter(t => !correct.includes(t) && !misplaced.includes(t));
+  return {
+    ok: correct.length === need.length && !misplaced.length && !extra.length,
+    correct, misplaced, extra, missing, need: need.length
+  };
+}
+
+/* ---------- คะแนน/เวลา (เริ่มต้น 300 หักวินาทีละ 1 แต้ม สูงสุด 300 วินาที) ---------- */
+const elapsedSec = (start, now) => Math.max(0, (now - start) / 1000);
+const calcPoints = (start, now) => Math.max(0, CFG.MAX_POINTS - Math.floor(elapsedSec(start, now)));
+
+function applyResult(team, result, now) {
+  const el = elapsedSec(team.startedAt, now);
+  const timedOut = result === 'timeout' || el >= CFG.MISSION_SECONDS;
+  const p = timedOut ? 0 : calcPoints(team.startedAt, now);
+  const t = timedOut ? CFG.MISSION_SECONDS : Math.round(el * 10) / 10;
+  team.times = team.times || {};
+  team.times[team.idx] = { t, p, r: timedOut ? 'timeout' : result };
+  team.score = (team.score || 0) + p;
+  team.totalTime = Math.round(((team.totalTime || 0) + t) * 10) / 10;
+  team.idx += 1;
+  if (team.idx >= CFG.MISSION_COUNT) {
+    team.status = 'done';
+    team.finishedAt = now;
+    team.startedAt = null;
+  } else {
+    team.startedAt = now + CFG.GAP_MS;
+  }
+  return team;
+}
+
+function rankTeams(teams) {
+  const arr = Object.values(teams || {}).map(t => ({ ...t, score: t.score || 0, totalTime: t.totalTime || 0 }));
+  arr.sort((a,b) => b.score - a.score || a.totalTime - b.totalTime || String(a.name).localeCompare(String(b.name)));
+  arr.forEach((t,i) => {
+    t.rank = (i > 0 && arr[i-1].score === t.score && arr[i-1].totalTime === t.totalTime) ? arr[i-1].rank : i + 1;
+  });
+  return arr;
+}
+
+/* ---------- Homography (DLT + normalization) ---------- */
+function mul3(A, B) {
+  const C = [[0,0,0],[0,0,0],[0,0,0]];
+  for (let i=0;i<3;i++) for (let j=0;j<3;j++) for (let k=0;k<3;k++) C[i][j] += A[i][k]*B[k][j];
+  return C;
+}
+function inv3(m) {
+  const [a,b,c,d,e,f,g,h,i] = [m[0][0],m[0][1],m[0][2],m[1][0],m[1][1],m[1][2],m[2][0],m[2][1],m[2][2]];
+  const A=e*i-f*h, B=-(d*i-f*g), C=d*h-e*g, det=a*A+b*B+c*C;
+  if (Math.abs(det) < 1e-12) return null;
+  return [[A/det, -(b*i-c*h)/det, (b*f-c*e)/det],[B/det, (a*i-c*g)/det, -(a*f-c*d)/det],[C/det, -(a*h-b*g)/det, (a*e-b*d)/det]];
+}
+function normPts(pts) {
+  let cx = 0, cy = 0; pts.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= pts.length; cy /= pts.length;
+  let d = 0; pts.forEach(p => { d += Math.hypot(p[0]-cx, p[1]-cy); }); d /= pts.length;
+  const s = Math.SQRT2 / (d || 1);
+  return { T: [[s,0,-s*cx],[0,s,-s*cy],[0,0,1]], pts: pts.map(p => [s*(p[0]-cx), s*(p[1]-cy)]) };
+}
+function solveLinear(A, b) {
+  const n = b.length, M = A.map((r,i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c+1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c+1; r < n; r++) {
+      const f = M[r][c]/M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f*M[c][k];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let r = n-1; r >= 0; r--) {
+    let s = M[r][n];
+    for (let k = r+1; k < n; k++) s -= M[r][k]*x[k];
+    x[r] = s/M[r][r];
+  }
+  return x;
+}
+function fitHomography(src, dst) {
+  if (src.length < 4 || src.length !== dst.length) return null;
+  const n1 = normPts(src), n2 = normPts(dst), A = [], b = [];
+  for (let i = 0; i < src.length; i++) {
+    const [x,y] = n1.pts[i], [u,v] = n2.pts[i];
+    A.push([x,y,1,0,0,0,-u*x,-u*y]); b.push(u);
+    A.push([0,0,0,x,y,1,-v*x,-v*y]); b.push(v);
+  }
+  const AtA = Array.from({length:8}, () => new Array(8).fill(0)), Atb = new Array(8).fill(0);
+  for (let r = 0; r < A.length; r++) for (let i = 0; i < 8; i++) {
+    Atb[i] += A[r][i]*b[r];
+    for (let j = 0; j < 8; j++) AtA[i][j] += A[r][i]*A[r][j];
+  }
+  const h = solveLinear(AtA, Atb); if (!h) return null;
+  const Hn = [[h[0],h[1],h[2]],[h[3],h[4],h[5]],[h[6],h[7],1]];
+  const T2i = inv3(n2.T); if (!T2i) return null;
+  return mul3(mul3(T2i, Hn), n1.T);
+}
+function applyH(H, p) {
+  const w = H[2][0]*p[0] + H[2][1]*p[1] + H[2][2];
+  return [(H[0][0]*p[0] + H[0][1]*p[1] + H[0][2]) / w, (H[1][0]*p[0] + H[1][1]*p[1] + H[1][2]) / w];
+}
+function fitSheet(anchors) {
+  const ids = Object.keys(anchors).filter(id => ANCHOR.centers[id]);
+  if (ids.length < 3) return null;
+  const img = [], pap = [];
+  ids.forEach(id => {
+    const pc = anchorPaperCorners(id);
+    anchors[id].forEach((p,i) => { img.push(p); pap.push(pc[i]); });
+  });
+  const Hi2p = fitHomography(img, pap), Hp2i = fitHomography(pap, img);
+  if (!Hi2p || !Hp2i) return null;
+  let err = 0; pap.forEach((p,i) => { const q = applyH(Hp2i, p); err += Math.hypot(q[0]-img[i][0], q[1]-img[i][1]); });
+  return { Hi2p, Hp2i, err: err / pap.length, n: ids.length };
+}
+
+function newMeta(rng) {
+  return { status: 'lobby', round: 1, missionIds: pickMissions(rng), hintMode: 'show', allowSim: true, createdAt: Date.now() };
+}
+
+/* ================= DB: Firebase (หลายเครื่อง) หรือ Local Memory/Storage ================= */
+const FIREBASE_CONFIG = null;
+
+const DB = (() => {
+  const clone = o => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
+  function setPath(obj, path, val) {
+    const parts = path.split('/'); let o = obj;
+    for (let i = 0; i < parts.length-1; i++) {
+      if (o[parts[i]] == null || typeof o[parts[i]] !== 'object') o[parts[i]] = {};
+      o = o[parts[i]];
+    }
+    const last = parts[parts.length-1];
+    if (val === null || val === undefined) delete o[last]; else o[last] = clone(val);
+  }
+  let offset = 0, mode = 'local', fb = null, readyP = null;
+  const watchers = {};
+  const memStore = {};
+
+  const lkey = pin => 'arpq:room:' + pin;
+  const lload = pin => {
+    try {
+      const raw = localStorage.getItem(lkey(pin));
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return memStore[pin] ? clone(memStore[pin]) : null;
+  };
+  const lemit = (pin, room) => (watchers[pin] || []).forEach(cb => cb(clone(room)));
+  const lsave = (pin, room) => {
+    memStore[pin] = clone(room);
+    try { localStorage.setItem(lkey(pin), JSON.stringify(room)); } catch (e) {}
+    lemit(pin, room);
+  };
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('storage', e => {
+      if (e.key && e.key.startsWith('arpq:room:')) {
+        const pin = e.key.slice(10);
+        try { lemit(pin, e.newValue ? JSON.parse(e.newValue) : null); } catch (err) {}
+      }
+    });
+  }
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error('โหลดสคริปต์ไม่ได้: ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  const api = {
+    get mode() { return mode; },
+    now() { return Date.now() + offset; },
+    init() {
+      if (readyP) return readyP;
+      readyP = (async () => {
+        let activeConfig = null;
+        if (FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL) {
+          activeConfig = FIREBASE_CONFIG;
+        } else {
+          try {
+            const urlParams = new URLSearchParams(location.search);
+            const dbUrl = urlParams.get('fb_db');
+            if (dbUrl) {
+              activeConfig = {
+                apiKey: urlParams.get('fb_key') || '',
+                databaseURL: dbUrl,
+                projectId: urlParams.get('fb_proj') || '',
+                appId: urlParams.get('fb_id') || ''
+              };
+              localStorage.setItem('arpq_fb_config', JSON.stringify(activeConfig));
+            } else {
+              const saved = localStorage.getItem('arpq_fb_config');
+              if (saved) activeConfig = JSON.parse(saved);
+            }
+          } catch (e) {}
+        }
+
+        if (!activeConfig || !activeConfig.databaseURL) {
+          mode = 'local';
+          return;
+        }
+
+        const v = '10.12.2';
+        await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);
+        await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-database-compat.js`);
+        firebase.initializeApp(activeConfig);
+        fb = firebase.database(); mode = 'firebase';
+        fb.ref('.info/serverTimeOffset').on('value', s => { offset = s.val() || 0; });
+      })();
+      return readyP;
+    },
+    async get(pin) {
+      await api.init();
+      if (mode === 'firebase') return (await fb.ref('rooms/' + pin).once('value')).val();
+      return lload(pin);
+    },
+    async update(pin, updates) {
+      await api.init();
+      if (mode === 'firebase') {
+        const u = {}; Object.keys(updates).forEach(k => { u['rooms/' + pin + '/' + k] = updates[k]; });
+        return fb.ref().update(u);
+      }
+      const room = lload(pin) || {};
+      Object.keys(updates).forEach(k => setPath(room, k, updates[k]));
+      lsave(pin, room);
+    },
+    watch(pin, cb) {
+      if (mode === 'firebase') {
+        const ref = fb.ref('rooms/' + pin), h = ref.on('value', s => cb(s.val()));
+        return () => ref.off('value', h);
+      }
+      (watchers[pin] = watchers[pin] || []).push(cb);
+      cb(clone(lload(pin)));
+      return () => { watchers[pin] = (watchers[pin] || []).filter(f => f !== cb); };
+    },
+    async transactTeam(pin, teamId, fn) {
+      await api.init();
+      if (mode === 'firebase') {
+        const res = await fb.ref(`rooms/${pin}/teams/${teamId}`).transaction(cur => {
+          if (cur === null) return cur;
+          const out = fn(clone(cur)); return out === undefined ? undefined : out;
+        });
+        return { committed: res.committed, value: res.snapshot.val() };
+      }
+      const room = lload(pin); const cur = room && room.teams && room.teams[teamId];
+      if (!cur) return { committed: false, value: null };
+      const out = fn(clone(cur));
+      if (out === undefined) return { committed: false, value: cur };
+      room.teams[teamId] = out; lsave(pin, room);
+      return { committed: true, value: clone(out) };
+    }
+  };
+  return api;
+})();
+
+/* ================= APP / UI HELPERS ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const AVATARS = ['🐯','🦉','🦊','🐼','🦁','🐸','🐙','🦄'];
+const fmtT = s => { s = Math.max(0, Math.round(s)); return Math.floor(s/60) + ':' + String(s % 60).padStart(2,'0'); };
+const secTxt = n => (Math.round(n*10)/10).toLocaleString('th-TH') + ' วิ';
+
+function sGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function sSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function sRem(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+function toast(msg, ms = 3000) {
+  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), ms);
+}
+function showFlex(el, on) { el.classList.toggle('hidden', !on); el.style.display = on ? 'flex' : 'none'; }
+const tokChip = (t, cls) => `<span class="chip ${cls}">${esc(tokenLabel(t))}</span>`;
+
+/* In-page Confirmation Dialog (ทำงานได้แม้ใน Sandboxed iframe) */
+function askConfirm(title, msg) {
+  return new Promise(resolve => {
+    const m = $('confirm-modal');
+    $('confirm-title').textContent = title;
+    $('confirm-msg').textContent = msg;
+    showFlex(m, true);
+    const done = val => { showFlex(m, false); resolve(val); };
+    $('confirm-yes').onclick = () => done(true);
+    $('confirm-no').onclick = () => done(false);
+  });
+}
+
+/* ---------- เสียงเปียโนสังเคราะห์จริง (Web Audio Piano Chord Synth) ---------- */
+let audioCtx = null;
+function playPianoNote(freq, startOffset = 0, dur = 0.55, vol = 0.18) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + startOffset;
+    const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o1.type = 'triangle'; o2.type = 'sine';
+    o1.frequency.setValueAtTime(freq, t);
+    o2.frequency.setValueAtTime(freq * 2, t);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+    o1.start(t); o2.start(t); o1.stop(t + dur); o2.stop(t + dur);
+  } catch (e) {}
+}
+
+function playQuestSound(ok, tokens = []) {
+  if (ok) {
+    const notes = tokens.length ? tokens : ['C','E','G',"C'"];
+    notes.forEach((tok, i) => {
+      const f = NOTE_FREQ[tok] || 440;
+      playPianoNote(f, i * 0.09, 0.65, 0.2);
+    });
+  } else {
+    playPianoNote(130.81, 0, 0.35, 0.22);
+  }
+}
+
+/* ---------- Router ---------- */
+const VIEWS = ['home','teacher','student','print','help'];
+function route() {
+  const h = (location.hash || '#home').slice(1);
+  const v = VIEWS.includes(h) ? h : 'home';
+  VIEWS.forEach(x => {
+    $('v-' + x).classList.toggle('hidden', x !== v);
+    const nav = $('nav-' + x);
+    if (nav) {
+      nav.classList.toggle('btn-red', x === v);
+      nav.classList.toggle('btn-ghost', x !== v);
+    }
+  });
+  if (v !== 'student') leaveStudent();
+  if (v === 'home') renderHome();
+  if (v === 'teacher') enterTeacher();
+  if (v === 'student') enterStudent();
+  if (v === 'print') renderPreview();
+  if (v === 'help') renderHelp();
+  window.scrollTo(0, 0);
+}
+
+function modeBadge() {
+  return DB.mode === 'firebase'
+    ? '<span class="chip ok">● เชื่อมต่อหลายเครื่อง (Firebase Realtime)</span>'
+    : '<span class="chip warn">● โหมดจำลองในเครื่อง / ทดสอบทันที (Local Sync)</span>';
+}
+
+async function renderHome() {
+  await DB.init().catch(() => {});
+  $('home-mode').innerHTML = modeBadge();
+}
+
+/* ---------- โหมดทดลองด่วน (สร้างห้อง + 3 กลุ่มตัวอย่าง + เปิดเกมทันที) ---------- */
+async function quickStartDemo(targetView) {
+  await DB.init();
+  const pin = '1069';
+  let room = await DB.get(pin);
+  const now = DB.now();
+  if (!room || !room.meta) {
+    await DB.update(pin, { meta: { ...newMeta(), allowSim: true, hintMode: 'show', createdAt: now } });
+    room = await DB.get(pin);
+  }
+  const existing = Object.keys((room && room.teams) || {});
+  if (existing.length < 3) {
+    const demoTeams = [
+      { id: 'TDEMO1', name: 'กลุ่ม 1 เมโลดี้', avatar: '🐯', score: 0, idx: 0, totalTime: 0, status: 'playing', startedAt: now, joinedAt: now },
+      { id: 'TDEMO2', name: 'กลุ่ม 2 ฮาร์โมนี', avatar: '🦉', score: 268, idx: 1, totalTime: 32.0, times: { 0: { t: 32.0, p: 268, r: 'solved' } }, status: 'playing', startedAt: now - 15000, joinedAt: now },
+      { id: 'TDEMO3', name: 'กลุ่ม 3 ซิมโฟนี', avatar: '🦊', score: 545, idx: 2, totalTime: 55.0, times: { 0: { t: 28.0, p: 272, r: 'solved' }, 1: { t: 27.0, p: 273, r: 'solved' } }, status: 'playing', startedAt: now - 8000, joinedAt: now }
+    ];
+    const up = { 'meta/status': 'running', 'meta/startAt': now, 'meta/allowSim': true, 'meta/hintMode': 'show' };
+    demoTeams.forEach(t => { up['teams/' + t.id] = t; });
+    await DB.update(pin, up);
+    sSet('arpq_team_' + pin, 'TDEMO1');
+  } else if (room.meta.status === 'lobby') {
+    const up = { 'meta/status': 'running', 'meta/startAt': now, 'meta/allowSim': true };
+    Object.values(room.teams).forEach(t => {
+      up['teams/' + t.id + '/status'] = 'playing';
+      up['teams/' + t.id + '/startedAt'] = now;
+    });
+    await DB.update(pin, up);
+    sSet('arpq_team_' + pin, existing[0]);
+  }
+  sSet('arpq_t_pin', pin);
+  sSet('arpq_s_pin', pin);
+  T.pin = null;
+  if (S.unsub) { S.unsub(); S.unsub = null; }
+  location.hash = '#' + targetView;
+  if (targetView === 'student') {
+    setTimeout(() => { if (!S.sim.on) toggleSim(); }, 250);
+  }
+}
+
+/* =====================================================================
+   ครู (Teacher Dashboard & Leaderboard)
+   ===================================================================== */
+const T = { pin: null, room: null, prev: null, unsub: null, tick: null, showAnswers: false, dismissed: false, sweeping: false, cdUntil: 0 };
+
+async function enterTeacher() {
+  await DB.init().catch(e => toast('เชื่อมฐานข้อมูลไม่ได้: ' + e.message));
+  $('t-mode').innerHTML = modeBadge();
+  if (T.pin) { renderTeacher(); return; }
+  $('t-pin').value = sGet('arpq_t_pin') || '1069';
+  const existing = await DB.get($('t-pin').value);
+  if (existing && existing.meta) {
+    teacherOpen();
+  } else {
+    $('t-setup').classList.remove('hidden');
+    $('t-room').classList.add('hidden');
+  }
+}
+
+async function teacherOpen() {
+  const pin = $('t-pin').value.trim(), err = $('t-setup-err');
+  if (!/^\d{4,6}$/.test(pin)) {
+    err.textContent = 'PIN ต้องเป็นตัวเลข 4–6 หลัก';
+    err.classList.remove('hidden');
+    return;
+  }
+  err.classList.add('hidden');
+  try {
+    await DB.init();
+    const room = await DB.get(pin);
+    if (!room || !room.meta) await DB.update(pin, { meta: { ...newMeta(), createdAt: DB.now() } });
+    sSet('arpq_t_pin', pin);
+    T.pin = pin; T.prev = null; T.dismissed = false;
+    $('t-pin-show').textContent = pin;
+
+    // แก้ไขปัญหาการสแกน QR Code เพื่อเข้าร่วม: แปลงเป็นลิงก์ URL แทนข้อความ PIN ธรรมดาเพื่อให้สแกนแล้วเปิดเบราว์เซอร์ได้ทันที
+    const baseUrl = location.href.split('#')[0].split('?')[0];
+    let studentUrl = baseUrl + '?pin=' + pin;
+
+    // แนบพารามิเตอร์คอนฟิก Live Cloud ไปกับ QR Code ด้วย เพื่อให้มือถือนักเรียนเชื่อมต่อฐานข้อมูลเดียวกันได้ทันทีโดยไม่ต้องแก้ไขโค้ด
+    let activeConfig = null;
+    try {
+      const saved = localStorage.getItem('arpq_fb_config');
+      if (saved) activeConfig = JSON.parse(saved);
+    } catch (e) {}
+
+    if (activeConfig && activeConfig.databaseURL) {
+      studentUrl += `&fb_db=${encodeURIComponent(activeConfig.databaseURL)}&fb_key=${encodeURIComponent(activeConfig.apiKey || '')}&fb_proj=${encodeURIComponent(activeConfig.projectId || '')}&fb_id=${encodeURIComponent(activeConfig.appId || '')}`;
+    }
+    studentUrl += '#student';
+
+    drawQR($('t-qr'), studentUrl);
+
+    const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.includes('sandbox') || location.hostname.includes('null');
+    const linkShow = $('t-link-show');
+    if (linkShow) {
+      linkShow.innerHTML = `ลิงก์กลุ่ม: <a href="${studentUrl}" target="_blank" class="text-yellow-400 underline truncate block max-w-full">${studentUrl}</a>`;
+    }
+
+    const warnBox = $('t-local-warn');
+    if (warnBox) {
+      warnBox.classList.toggle('hidden', !isLocal);
+      const warnPin = $('t-warn-pin');
+      if (warnPin) warnPin.textContent = pin;
+    }
+
+    $('t-setup').classList.add('hidden');
+    $('t-room').classList.remove('hidden');
+    if (T.unsub) T.unsub();
+    T.unsub = DB.watch(pin, onTeacherRoom);
+    clearInterval(T.tick); T.tick = setInterval(teacherTick, 500);
+  } catch (e) {
+    err.textContent = 'เปิดห้องไม่สำเร็จ: ' + e.message;
+    err.classList.remove('hidden');
+  }
+}
+
+function drawQR(el, text) {
+  try {
+    const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+    el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    const s = el.querySelector('svg');
+    if (s) { s.setAttribute('width', '100%'); s.setAttribute('height', '100%'); }
+  } catch (e) { el.textContent = text; }
+}
+
+function onTeacherRoom(room) {
+  if (!room || !room.meta) return;
+  const wasStatus = T.room && T.room.meta && T.room.meta.status;
+  T.prev = T.room; T.room = room;
+  if (wasStatus !== room.meta.status) {
+    T.dismissed = false;
+    if (room.meta.status === 'running') T.cdUntil = room.meta.startAt || 0;
+  }
+  teacherFeed();
+  renderTeacher();
+}
+
+function teacherFeed() {
+  const cur = (T.room && T.room.teams) || {}, prev = (T.prev && T.prev.teams) || {};
+  const room = T.room, mids = toArr(room.meta.missionIds);
+  Object.values(cur).forEach(t => {
+    const p = prev[t.id];
+    if (!p) { if (T.prev) feed(`${t.avatar || ''} กลุ่ม "${t.name}" เข้าห้องแล้ว`); return; }
+    if ((t.idx || 0) > (p.idx || 0)) {
+      const r = (t.times || {})[(t.idx || 1) - 1] || {};
+      const mn = (missionById(mids[(t.idx || 1) - 1]) || {}).name || '';
+      feed(r.r === 'timeout'
+        ? `⏱ "${t.name}" หมดเวลาข้อ ${t.idx} (0 แต้ม)`
+        : `✅ "${t.name}" ผ่านข้อ ${t.idx} (${mn}) · ใช้เวลา ${secTxt(r.t)} · +${r.p} แต้ม${r.r === 'approved' ? ' (ครูอนุมัติ)' : ''}`);
+      if (t.status === 'done') feed(`🎉 "${t.name}" ผ่านครบทั้ง 5 ภารกิจแล้ว!`);
+    }
+  });
+  if (T.prev && T.prev.meta.status !== room.meta.status) {
+    if (room.meta.status === 'running') feed('▶ เริ่มการแข่งขัน');
+    if (room.meta.status === 'finished') feed('🏁 จบเกมและสรุปอันดับ');
+    if (room.meta.status === 'lobby') feed('🔀 เตรียมรอบใหม่ (รอครูกดเริ่ม)');
+  }
+}
+
+function feed(msg) {
+  const f = $('t-feed'); if (!f) return;
+  const row = document.createElement('div');
+  const time = new Date().toLocaleTimeString('th-TH', { hour12: false });
+  const b = document.createElement('span');
+  b.className = 'text-red-400 font-semibold mr-1';
+  b.textContent = '[' + time + ']';
+  row.appendChild(b);
+  row.appendChild(document.createTextNode(msg));
+  f.appendChild(row);
+  f.scrollTop = f.scrollHeight;
+}
+
+function renderTeacher() {
+  const room = T.room; if (!room || !room.meta) return;
+  const m = room.meta, teams = Object.values(room.teams || {});
+  const st = $('t-status');
+  st.className = 'chip ' + (m.status === 'running' ? 'bad' : m.status === 'finished' ? 'ok' : 'warn');
+  st.textContent = m.status === 'running' ? '● กำลังแข่งขัน' : m.status === 'finished' ? '✓ จบเกมแล้ว' : 'รอสมาชิกเริ่มเกม';
+  $('t-round-badge').textContent = 'รอบที่ ' + (m.round || 1);
+
+  $('t-btn-start').disabled = m.status !== 'lobby' || !teams.length;
+  $('t-btn-end').disabled = m.status !== 'running';
+  $('t-btn-reroll').disabled = m.status !== 'lobby';
+  $('t-btn-demo-teams').classList.toggle('hidden', teams.length >= CFG.MAX_TEAMS || m.status !== 'lobby');
+
+  $('t-hint').value = m.hintMode || 'show';
+  $('t-sim').checked = !!m.allowSim;
+
+  const mids = toArr(m.missionIds);
+  $('t-missions').innerHTML = mids.map((id, i) => {
+    const ms = missionById(id); if (!ms) return '';
+    const tc = ms.tier === 1 ? 'ok' : ms.tier === 2 ? 'warn' : 'bad';
+    return `<li class="flex items-start gap-2 bg-black/20 p-2 rounded-lg border border-gray-800/80">
+      <span class="text-gray-400 font-mono w-4 shrink-0">${i+1}.</span>
+      <span class="flex-1 text-xs md:text-sm">${esc(ms.name)}${T.showAnswers ? `<span class="block text-xs text-yellow-300 mt-0.5 font-medium">เฉลย: ${ms.tokens.map(tokenLabel).join(' · ')}</span>` : ''}</span>
+      <span class="chip ${tc} !py-0 !px-2 !text-[10px] shrink-0">${TIER_NAME[ms.tier].split(' ')[0]}</span>
+    </li>`;
+  }).join('');
+  $('t-btn-answers').textContent = T.showAnswers ? 'ซ่อนเฉลย' : '👁 เฉลย';
+
+  // คำขอให้ครูตรวจ
+  const apr = Object.entries(room.approvals || {}).filter(([id, a]) => room.teams && room.teams[id] && room.teams[id].status === 'playing' && room.teams[id].idx === a.idx);
+  $('t-approvals-box').classList.toggle('hidden', !apr.length);
+  $('t-approvals').innerHTML = apr.map(([id, a]) => {
+    const t = room.teams[id], ms = missionById(mids[a.idx]) || { name: '', tokens: [] };
+    return `<div class="bg-black/40 rounded-lg p-2.5 border border-yellow-600/30">
+      <p class="text-sm font-semibold">${esc(t.avatar)} ${esc(t.name)} · ข้อที่ ${a.idx + 1}</p>
+      <p class="text-xs text-gray-400">${esc(ms.name)}</p>
+      <p class="text-xs text-yellow-300 mb-2">โน้ตที่ต้องวาง: ${ms.tokens.map(tokenLabel).join(' · ')}</p>
+      <div class="flex gap-2">
+        <button class="btn btn-gold !py-1 !px-3 text-xs" onclick="approve('${esc(id)}',true)">✓ อนุมัติผ่าน</button>
+        <button class="btn btn-ghost !py-1 !px-3 text-xs" onclick="approve('${esc(id)}',false)">✗ ยังไม่ถูก</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  renderBoard();
+  const done = teams.filter(t => t.status === 'done').length;
+  $('t-summary').textContent = `มีกลุ่มเข้าร่วม ${teams.length}/${CFG.MAX_TEAMS} กลุ่ม` + (m.status === 'running' ? ` · ทำครบ 5 ข้อแล้ว ${done} กลุ่ม` : teams.length < 3 ? ' · กดปุ่ม "+ เพิ่มกลุ่มจำลอง" เพื่อทดสอบครบ 3 กลุ่มได้ทันที' : '');
+  renderResults();
+}
+
+function renderBoard() {
+  const room = T.room; if (!room) return;
+  const now = DB.now(), m = room.meta, ranked = rankTeams(room.teams);
+  if (!ranked.length) {
+    $('t-board').innerHTML = `<div class="text-center py-10 text-gray-400">
+      <p class="text-3xl mb-2">🎹</p>
+      <p class="text-sm">ยังไม่มีกลุ่มนักเรียนในห้อง</p>
+      <p class="text-xs text-gray-500 mt-1">ให้นักเรียนเข้าหน้า "จอนักเรียน" ด้วย PIN <b>${esc(T.pin)}</b> หรือกดปุ่ม <b>"+ เพิ่มกลุ่มจำลอง"</b> ด้านบนเพื่อทดสอบ</p>
+    </div>`;
+    return;
+  }
+  $('t-board').innerHTML = ranked.map(t => {
+    const idx = t.idx || 0;
+    const keys = Array.from({ length: CFG.MISSION_COUNT }, (_, i) => `<i class="${i < idx ? 'on' : ''} ${i === idx && t.status === 'playing' ? 'cur' : ''}"></i>`).join('');
+    let sub;
+    if (t.status === 'done') sub = `✅ ผ่านครบ 5 ข้อ · เวลารวม ${secTxt(t.totalTime)}`;
+    else if (t.status === 'playing' && t.startedAt) {
+      sub = now < t.startedAt
+        ? `กำลังเข้าสู่ข้อที่ ${idx + 1}...`
+        : `กำลังทำข้อที่ ${idx + 1}/5 · เวลา ${Math.floor((now - t.startedAt)/1000)} วิ · คะแนนข้อนี้เหลือ ${calcPoints(t.startedAt, now)} แต้ม`;
+    } else sub = m.status === 'lobby' ? 'พร้อมแข่งขัน' : '—';
+    const medal = t.rank === 1 ? '🥇' : t.rank === 2 ? '🥈' : t.rank === 3 ? '🥉' : t.rank;
+    return `<div class="flex items-center gap-3 bg-black/30 border border-gray-800 rounded-xl p-3">
+      <span class="ft text-xl w-8 text-center shrink-0">${medal}</span>
+      <span class="text-2xl shrink-0">${esc(t.avatar)}</span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold truncate">${esc(t.name)}</p>
+        <p class="text-xs text-gray-400 truncate">${sub}</p>
+      </div>
+      <div class="kstrip sm shrink-0" title="ความคืบหน้า 5 ภารกิจ">${keys}</div>
+      <div class="w-24 text-right shrink-0">
+        <p class="ft text-2xl font-bold text-yellow-400 leading-none">${(t.score || 0).toLocaleString('th-TH')}</p>
+        <p class="text-[10px] text-gray-500">แต้มรวม</p>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function teacherTick() {
+  const room = T.room; if (!room || !room.meta) return;
+  renderBoard();
+  const now = DB.now(), m = room.meta;
+  const cd = $('t-countdown');
+  if (m.status === 'running' && m.startAt && now < m.startAt + 600) {
+    const n = Math.ceil((m.startAt - now) / 1000);
+    if (cd.classList.contains('hidden')) showFlex(cd, true);
+    const label = n > 0 ? String(n) : 'เริ่ม!';
+    if ($('t-countdown-n').textContent !== label) {
+      $('t-countdown-n').textContent = label;
+      playPianoNote(n > 0 ? 440 : 880, 0, 0.2, 0.15);
+    }
+  } else if (!cd.classList.contains('hidden')) showFlex(cd, false);
+
+  if (m.status !== 'running' || T.sweeping) return;
+  T.sweeping = true;
+  try {
+    const teams = Object.values(room.teams || {});
+    for (const t of teams) {
+      if (t.status === 'playing' && t.startedAt && now >= t.startedAt + CFG.MISSION_SECONDS * 1000 + 2000) {
+        await advanceTeam(T.pin, t.id, t.idx, 'timeout', now);
+      }
+    }
+    if (teams.length && teams.every(t => t.status === 'done')) {
+      await DB.update(T.pin, { 'meta/status': 'finished', 'meta/finishedAt': now });
+    }
+  } catch (e) { console.error(e); } finally { T.sweeping = false; }
+}
+
+async function advanceTeam(pin, teamId, expectedIdx, kind, now) {
+  return DB.transactTeam(pin, teamId, tm => {
+    if (tm.idx !== expectedIdx || tm.status !== 'playing') return;
+    if (tm.startedAt && now < tm.startedAt) return;
+    return applyResult(tm, kind, now);
+  });
+}
+
+async function teacherAddDemoTeams() {
+  if (!T.pin || !T.room) return;
+  const existing = Object.values(T.room.teams || {});
+  const names = [
+    { name: 'กลุ่ม 1 เมโลดี้', avatar: '🐯' },
+    { name: 'กลุ่ม 2 ฮาร์โมนี', avatar: '🦉' },
+    { name: 'กลุ่ม 3 ซิมโฟนี', avatar: '🦊' },
+    { name: 'กลุ่ม 4 ริทึม', avatar: '🐼' },
+    { name: 'กลุ่ม 5 โซนาตา', avatar: '🦁' },
+    { name: 'กลุ่ม 6 อัลเลโกร', avatar: '🐸' }
+  ];
+  const up = {};
+  let added = 0;
+  for (let i = existing.length; i < Math.min(CFG.MAX_TEAMS, Math.max(3, existing.length + 3)); i++) {
+    const id = 'TDEMO' + (i + 1);
+    up['teams/' + id] = {
+      id, name: names[i].name, avatar: names[i].avatar,
+      score: 0, idx: 0, totalTime: 0, status: 'idle', startedAt: null, joinedAt: DB.now()
+    };
+    added++;
+  }
+  if (added > 0) {
+    await DB.update(T.pin, up);
+    toast(`เพิ่มกลุ่มจำลอง ${added} กลุ่มเรียบร้อยแล้ว`);
+  }
+}
+
+async function teacherStart() {
+  const teams = Object.values((T.room && T.room.teams) || {});
+  if (!teams.length) return toast('กรุณาให้กลุ่มนักเรียนเข้าห้อง หรือกด "+ เพิ่มกลุ่มจำลอง" ก่อนเริ่ม');
+  const startAt = DB.now() + CFG.START_COUNTDOWN_MS;
+  const up = { 'meta/status': 'running', 'meta/startAt': startAt, 'meta/finishedAt': null, approvals: null };
+  teams.forEach(t => {
+    const b = 'teams/' + t.id + '/';
+    Object.assign(up, {
+      [b+'status']: 'playing', [b+'idx']: 0, [b+'score']: 0,
+      [b+'totalTime']: 0, [b+'times']: null, [b+'startedAt']: startAt, [b+'finishedAt']: null
+    });
+  });
+  await DB.update(T.pin, up);
+}
+
+async function teacherEnd() {
+  const ok = await askConfirm('จบเกมและประกาศผล', 'ต้องการจบการแข่งขันตอนนี้และสรุปอันดับทันทีใช่หรือไม่? กลุ่มที่ยังทำไม่ครบจะได้คะแนนเท่าที่สะสมไว้');
+  if (ok) await DB.update(T.pin, { 'meta/status': 'finished', 'meta/finishedAt': DB.now() });
+}
+
+async function teacherNewRound() {
+  const r = T.room, st = r.meta.status;
+  if (st !== 'lobby') {
+    const ok = await askConfirm('เริ่มการแข่งขันรอบใหม่', 'คะแนนของรอบปัจจุบันจะถูกรีเซ็ต และระบบจะสุ่มโจทย์ชุดใหม่ 5 ข้อให้ทุกกลุ่ม');
+    if (!ok) return;
+  }
+  const up = {
+    'meta/status': 'lobby',
+    'meta/round': (r.meta.round || 1) + 1,
+    'meta/missionIds': pickMissions(),
+    'meta/startAt': null,
+    'meta/finishedAt': null,
+    approvals: null
+  };
+  Object.values(r.teams || {}).forEach(t => {
+    const b = 'teams/' + t.id + '/';
+    Object.assign(up, {
+      [b+'status']: 'idle', [b+'idx']: 0, [b+'score']: 0,
+      [b+'totalTime']: 0, [b+'times']: null, [b+'startedAt']: null, [b+'finishedAt']: null
+    });
+  });
+  await DB.update(T.pin, up);
+  T.dismissed = true;
+  $('t-results').classList.add('hidden');
+}
+
+async function teacherReroll() {
+  await DB.update(T.pin, { 'meta/missionIds': pickMissions() });
+  toast('สุ่มชุดภารกิจ 5 ข้อใหม่เรียบร้อยแล้ว');
+}
+
+async function teacherClearTeams() {
+  const ok = await askConfirm('ล้างรายชื่อกลุ่มทั้งหมด', 'ต้องการลบกลุ่มทั้งหมดออกจากห้องนี้ใช่หรือไม่? นักเรียนจะต้องลงทะเบียนเข้าห้องใหม่');
+  if (ok) await DB.update(T.pin, { teams: null, approvals: null, 'meta/status': 'lobby', 'meta/startAt': null });
+}
+
+async function teacherSetting() {
+  await DB.update(T.pin, { 'meta/hintMode': $('t-hint').value, 'meta/allowSim': $('t-sim').checked });
+}
+
+function toggleAnswers() { T.showAnswers = !T.showAnswers; renderTeacher(); }
+
+async function approve(teamId, yes) {
+  const a = (T.room.approvals || {})[teamId]; if (!a) return;
+  if (yes) await advanceTeam(T.pin, teamId, a.idx, 'approved', Math.max(a.ts || 0, (T.room.teams[teamId].startedAt || 0)));
+  await DB.update(T.pin, { ['approvals/' + teamId]: null });
+}
+
+function renderResults() {
+  const room = T.room, el = $('t-results');
+  if (room.meta.status !== 'finished' || T.dismissed) { el.classList.add('hidden'); return; }
+  const ranked = rankTeams(room.teams), mids = toArr(room.meta.missionIds);
+  const slot = (t, h, medal) => t ? `<div class="panel p-4 text-center border-yellow-500/30" style="min-height:${h}px">
+    <p class="text-4xl">${medal}</p>
+    <p class="text-4xl mt-1">${esc(t.avatar)}</p>
+    <p class="font-semibold text-base md:text-lg truncate mt-1">${esc(t.name)}</p>
+    <p class="ft text-2xl md:text-3xl font-bold text-yellow-400">${(t.score).toLocaleString('th-TH')}</p>
+    <p class="text-xs text-gray-400">เวลารวม ${secTxt(t.totalTime)}</p>
+  </div>` : '<div></div>';
+  $('t-podium').innerHTML = slot(ranked[1], 185, '🥈 อันดับ 2') + slot(ranked[0], 225, '🥇 ชนะเลิศ') + slot(ranked[2], 165, '🥉 อันดับ 3');
+
+  const head = mids.map((id, i) => `<th class="px-2 py-2 text-right font-normal text-gray-400">ข้อ ${i+1}</th>`).join('');
+  const rows = ranked.map(t => `<tr class="border-t border-gray-800">
+    <td class="px-2 py-2.5 ft font-semibold">${t.rank}</td>
+    <td class="px-2 py-2.5 font-medium">${esc(t.avatar)} ${esc(t.name)}</td>
+    ${mids.map((_, i) => {
+      const r = (t.times || {})[i];
+      return `<td class="px-2 py-2.5 text-right text-xs ${r ? (r.r === 'timeout' ? 'text-red-400' : 'text-gray-200') : 'text-gray-600'}">${r ? (r.r === 'timeout' ? 'หมดเวลา (0)' : `+${r.p} (${Math.round(r.t)}วิ)`) : '—'}</td>`;
+    }).join('')}
+    <td class="px-2 py-2.5 text-right font-bold text-yellow-400 text-base">${t.score.toLocaleString('th-TH')}</td>
+    <td class="px-2 py-2.5 text-right text-gray-300">${secTxt(t.totalTime)}</td>
+  </tr>`).join('');
+
+  $('t-result-table').innerHTML = `<table class="w-full text-sm">
+    <thead><tr>
+      <th class="px-2 py-2 text-left font-normal text-gray-400">อันดับ</th>
+      <th class="px-2 py-2 text-left font-normal text-gray-400">กลุ่ม</th>
+      ${head}
+      <th class="px-2 py-2 text-right font-normal text-gray-400">คะแนนรวม</th>
+      <th class="px-2 py-2 text-right font-normal text-gray-400">เวลารวม</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <p class="text-xs text-gray-500 mt-3">* การจัดอันดับเรียงตามคะแนนสะสมสูงสุด หากคะแนนเท่ากันจะตัดสินจากเวลารวมที่น้อยกว่า</p>`;
+  el.classList.remove('hidden');
+}
+
+function closeResults() { T.dismissed = true; $('t-results').classList.add('hidden'); }
+
+function copyResultsText() {
+  const room = T.room, mids = toArr(room.meta.missionIds), ranked = rankTeams(room.teams);
+  const head = ['อันดับ','กลุ่ม','คะแนนรวม','เวลารวม(วินาที)'];
+  mids.forEach((id, i) => head.push(`ข้อ${i+1}(วิ)`, `ข้อ${i+1}(แต้ม)`));
+  const lines = [head.join('\t')];
+  ranked.forEach(t => {
+    const r = [t.rank, t.name, t.score, t.totalTime];
+    mids.forEach((_, i) => {
+      const x = (t.times || {})[i];
+      r.push(x ? x.t : '-', x ? x.p : '0');
+    });
+    lines.push(r.join('\t'));
+  });
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lines.join('\n')).then(() => toast('คัดลอกตารางสรุปผลลงคลิปบอร์ดแล้ว วางใน Excel/Google Sheets ได้เลย'));
+  } else {
+    toast('คัดลอกตารางสำเร็จ');
+  }
+}
+
+/* =====================================================================
+   นักเรียน (Student AR Scanner & Interactive Simulator)
+   ===================================================================== */
+const S = {
+  pin: null, teamId: null, room: null, unsub: null, tick: null,
+  avatar: AVATARS[0], stream: null, facing: 'environment', ecoMode: false, scanTok: 0,
+  submitting: false, timeoutIdx: -1, det: null, ev: null,
+  stable: { sig: '', n: 0, since: 0 },
+  sim: { on: false, map: {}, timer: null },
+  stage: ''
+};
+
+function buildAvatars() {
+  $('s-avatars').innerHTML = AVATARS.map(a => `<button type="button" class="avatar-btn p-2 rounded-xl text-2xl border border-gray-700 bg-gray-900" data-a="${a}" aria-label="มาสคอต ${a}">${a}</button>`).join('');
+  $('s-avatars').querySelectorAll('button').forEach(b => b.onclick = () => pickAvatar(b.dataset.a));
+  pickAvatar(S.avatar);
+}
+
+function pickAvatar(a) {
+  S.avatar = a;
+  $('s-avatars').querySelectorAll('button').forEach(b => {
+    const on = b.dataset.a === a;
+    b.classList.toggle('bg-red-600', on);
+    b.classList.toggle('border-red-500', on);
+    b.classList.toggle('bg-gray-900', !on);
+  });
+}
+
+async function enterStudent() {
+  await DB.init().catch(e => toast('เชื่อมฐานข้อมูลไม่ได้: ' + e.message));
+  if (S.unsub) return;
+  const qp = new URLSearchParams(location.search).get('pin');
+  $('s-pin').value = qp || sGet('arpq_s_pin') || '1069';
+  showStage('join');
+  if ($('s-pin').value) studentJoin(true);
+}
+
+function joinErr(msg) {
+  const e = $('s-join-err');
+  e.textContent = msg;
+  e.classList.toggle('hidden', !msg);
+}
+
+async function studentJoin(resume) {
+  const pin = $('s-pin').value.trim(), name = $('s-name').value.trim();
+  joinErr('');
+  if (!/^\d{4,6}$/.test(pin)) return resume ? null : joinErr('กรอก PIN 4–6 หลักที่ครูแจ้ง');
+  try {
+    let room = await DB.get(pin);
+    if (!room || !room.meta) {
+      if (resume) return;
+      // สร้างห้องอัตโนมัติหากครูยังไม่ได้เปิด เพื่อให้ทดสอบได้ทันที
+      await DB.update(pin, { meta: { ...newMeta(), createdAt: DB.now() } });
+      room = await DB.get(pin);
+    }
+    const saved = sGet('arpq_team_' + pin);
+    let teamId = saved && room.teams && room.teams[saved] ? saved : null;
+    if (!teamId) {
+      if (resume) return;
+      if (!name) return joinErr('กรุณาตั้งชื่อกลุ่มก่อนเข้าห้อง');
+      if (Object.keys(room.teams || {}).length >= CFG.MAX_TEAMS) return joinErr('ห้องนี้เต็มแล้ว (รองรับสูงสุด ' + CFG.MAX_TEAMS + ' กลุ่ม)');
+      const isRunning = room.meta.status === 'running';
+      teamId = 'T' + Math.random().toString(36).slice(2, 8);
+      await DB.update(pin, {
+        ['teams/' + teamId]: {
+          id: teamId, name: name.slice(0, 20), avatar: S.avatar,
+          score: 0, idx: 0, totalTime: 0,
+          status: isRunning ? 'playing' : 'idle',
+          startedAt: isRunning ? DB.now() : null,
+          joinedAt: DB.now()
+        }
+      });
+      sSet('arpq_team_' + pin, teamId);
+    }
+    S.pin = pin; S.teamId = teamId; sSet('arpq_s_pin', pin);
+    if (S.unsub) S.unsub();
+    S.unsub = DB.watch(pin, onStudentRoom);
+    clearInterval(S.tick); S.tick = setInterval(studentTick, 200);
+  } catch (e) { joinErr('เข้าห้องไม่สำเร็จ: ' + e.message); }
+}
+
+function leaveStudent() {
+  if (!S.unsub && !S.stream) return;
+  stopCamera(); stopSim();
+  if (S.unsub) S.unsub(); S.unsub = null;
+  clearInterval(S.tick); S.room = null; S.stage = '';
+}
+
+function onStudentRoom(room) {
+  S.room = room;
+  const team = room && room.teams && room.teams[S.teamId];
+  if (!room || !room.meta || !team) {
+    if (S.unsub) { S.unsub(); S.unsub = null; }
+    clearInterval(S.tick); stopCamera();
+    sRem('arpq_team_' + S.pin);
+    showStage('join');
+    joinErr('ครูรีเซ็ตรายชื่อกลุ่มแล้ว กรุณาลงทะเบียนใหม่อีกครั้ง');
+    return;
+  }
+  renderStudent();
+}
+
+function stageOf(room, team) {
+  const st = room.meta.status;
+  if (st === 'finished') return 'final';
+  if (st === 'running' && team.status === 'playing') return 'play';
+  if (st === 'running' && team.status === 'done') return 'done';
+  return 'wait';
+}
+
+function showStage(stage) {
+  S.stage = stage;
+  $('s-join').classList.toggle('hidden', stage !== 'join');
+  $('s-bar').classList.toggle('hidden', stage === 'join');
+  $('s-cam').classList.toggle('hidden', !(stage === 'wait' || stage === 'play'));
+  $('s-wait').classList.toggle('hidden', stage !== 'wait');
+  $('s-play').classList.toggle('hidden', stage !== 'play');
+  $('s-done').classList.toggle('hidden', !(stage === 'done' || stage === 'final'));
+  if (stage === 'join') buildJoinOnce();
+  if (stage === 'done' || stage === 'final' || stage === 'join') {
+    stopCamera(); stopSim(); showFlex($('s-gap'), false);
+  }
+}
+
+function buildJoinOnce() { if (!$('s-avatars').children.length) buildAvatars(); }
+
+function renderStudent() {
+  const room = S.room, team = room.teams[S.teamId], m = room.meta;
+  const stage = stageOf(room, team);
+  if (stage !== S.stage) { showStage(stage); if (stage === 'play') S.timeoutIdx = -1; }
+  const ranked = rankTeams(room.teams), me = ranked.find(t => t.id === S.teamId);
+  $('s-av').textContent = team.avatar;
+  $('s-teamname').textContent = team.name;
+  $('s-score').textContent = (team.score || 0).toLocaleString('th-TH');
+  $('s-rank').textContent = m.status === 'lobby'
+    ? `อยู่ในห้อง ${ranked.length} กลุ่ม`
+    : `อันดับที่ ${me ? me.rank : '-'} จาก ${ranked.length} กลุ่ม`;
+
+  $('btn-sim').classList.toggle('hidden', !m.allowSim);
+  $('btn-idle-sim').classList.toggle('hidden', !m.allowSim);
+  if (!m.allowSim && S.sim.on) toggleSim();
+
+  if (stage === 'wait') {
+    $('s-wait-teams').textContent = 'กลุ่มที่พร้อมแล้ว: ' + ranked.map(t => t.avatar + ' ' + t.name).join(' · ');
+  }
+  if (stage === 'play') {
+    const mids = toArr(m.missionIds), ms = missionById(mids[team.idx]);
+    if (ms) {
+      $('m-num').textContent = `ภารกิจที่ ${team.idx + 1}/${CFG.MISSION_COUNT}`;
+      $('m-name').textContent = ms.name;
+      const tc = ms.tier === 1 ? 'ok' : ms.tier === 2 ? 'warn' : 'bad';
+      $('m-tier').className = 'chip ' + tc;
+      $('m-tier').textContent = TIER_NAME[ms.tier];
+    }
+    const a = (room.approvals || {})[S.teamId], waiting = a && a.idx === team.idx;
+    $('btn-approval').disabled = !!waiting;
+    $('approval-state').textContent = waiting ? 'ส่งคำขอแล้ว รอครูกดอนุมัติ…' : '';
+    S.stable = { sig: '', n: 0, since: 0 };
+  }
+  if (stage === 'done' || stage === 'final') renderDone(room, team, me, stage);
+}
+
+function renderDone(room, team, me, stage) {
+  const mids = toArr(room.meta.missionIds);
+  const finished = team.status === 'done';
+  $('d-emoji').textContent = stage === 'final' ? (me && me.rank === 1 ? '🏆' : '🏁') : '👑';
+  $('d-title').textContent = stage === 'final' ? `จบการแข่งขัน · ได้อันดับที่ ${me ? me.rank : '-'}` : 'ยอดเยี่ยม! ผ่านครบ 5 ภารกิจแล้ว';
+  $('d-sub').textContent = stage === 'final'
+    ? (finished ? 'สรุปผลคะแนนส่งขึ้นบอร์ดครูเรียบร้อยแล้ว' : 'จบการแข่งขันตามเวลาที่ครูกำหนด')
+    : 'ส่งผลคะแนนขึ้นบอร์ดครูแบบเรียลไทม์แล้ว รอกลุ่มอื่นทำภารกิจให้เสร็จ';
+  $('d-score').textContent = (team.score || 0).toLocaleString('th-TH') + ' แต้ม';
+  $('d-time').textContent = 'เวลาที่ใช้รวมทั้งหมด ' + secTxt(team.totalTime || 0);
+  $('d-table').innerHTML = mids.map((id, i) => {
+    const r = (team.times || {})[i], ms = missionById(id) || {};
+    return `<div class="flex justify-between gap-2 border-b border-gray-800/80 py-1.5">
+      <span class="truncate text-gray-300">ข้อ ${i+1}: ${esc(ms.name)}</span>
+      <span class="${r && r.r === 'timeout' ? 'text-red-400' : 'text-emerald-400'} font-medium shrink-0">
+        ${r ? (r.r === 'timeout' ? 'หมดเวลา (0 แต้ม)' : `${secTxt(r.t)} · +${r.p} แต้ม`) : '—'}
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function studentTick() {
+  const room = S.room; if (!room || !room.meta) return;
+  const team = room.teams && room.teams[S.teamId]; if (!team) return;
+  if (room.meta.status !== 'running' || team.status !== 'playing' || !team.startedAt) {
+    showFlex($('s-gap'), false);
+    return;
+  }
+  const now = DB.now(), st = team.startedAt;
+  const gap = $('s-gap');
+  if (now < st) {
+    const n = Math.ceil((st - now) / 1000);
+    const prevR = team.idx > 0 ? (team.times || {})[team.idx - 1] : null;
+    $('gap-result').textContent = prevR
+      ? (prevR.r === 'timeout' ? `⏱ ข้อที่ ${team.idx} หมดเวลา (0 แต้ม)` : `✅ ผ่านข้อที่ ${team.idx} รับเพิ่ม +${prevR.p} แต้ม (${secTxt(prevR.t)})`)
+      : '';
+    $('gap-title').textContent = team.idx === 0 ? 'การแข่งขันเริ่มใน' : `ภารกิจที่ ${team.idx + 1} เริ่มใน`;
+    if ($('gap-n').textContent !== String(n)) {
+      $('gap-n').textContent = n;
+      playPianoNote(523.25, 0, 0.15, 0.1);
+    }
+    showFlex(gap, true);
+    $('m-points').textContent = CFG.MAX_POINTS;
+    $('m-left').textContent = fmtT(CFG.MISSION_SECONDS);
+    $('m-bar').style.width = '100%';
+    return;
+  }
+  showFlex(gap, false);
+  const el = (now - st) / 1000, pts = calcPoints(st, now);
+  $('m-points').textContent = pts;
+  $('m-left').textContent = fmtT(CFG.MISSION_SECONDS - el);
+  $('m-bar').style.width = Math.max(0, pts / CFG.MAX_POINTS * 100) + '%';
+
+  const ms = missionById(toArr(room.meta.missionIds)[team.idx]), hm = room.meta.hintMode || 'show';
+  const reveal = hm === 'show' || (hm === 'hint' && el >= CFG.HINT_AFTER_SEC);
+  const box = $('m-notes');
+  if (ms) {
+    const html = reveal
+      ? '<span class="text-xs text-gray-400 mr-1 self-center">โน้ตที่ต้องวาง:</span>' + ms.tokens.map(t => tokChip(t, 'neutral')).join('')
+      : (hm === 'hint'
+        ? `<span class="text-xs text-gray-500">คำใบ้ตัวโน้ตจะแสดงเมื่อผ่านไป ${CFG.HINT_AFTER_SEC} วินาที (อีก ${Math.max(0, Math.ceil(CFG.HINT_AFTER_SEC - el))} วิ)</span>`
+        : '<span class="text-xs text-gray-500">โหมดท้าทาย: วิเคราะห์ตัวโน้ตในคอร์ด/บันไดเสียงด้วยตนเอง</span>');
+    if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+  }
+  if (el >= CFG.MISSION_SECONDS && S.timeoutIdx !== team.idx) {
+    S.timeoutIdx = team.idx;
+    submitResult(team.idx, 'timeout');
+  }
+}
+
+async function submitResult(expectedIdx, kind) {
+  if (S.submitting && kind !== 'timeout') return;
+  S.submitting = true;
+  try {
+    const now = DB.now();
+    const room = S.room;
+    const ms = room && missionById(toArr(room.meta.missionIds)[expectedIdx]);
+    const res = await advanceTeam(S.pin, S.teamId, expectedIdx, kind, now);
+    if (res.committed) {
+      playQuestSound(kind !== 'timeout', ms ? ms.tokens : []);
+      if (S.sim.on) clearSim();
+    }
+  } catch (e) {
+    console.error(e);
+    toast('ส่งคะแนนไม่สำเร็จ กำลังลองใหม่');
+    S.timeoutIdx = -1;
+  } finally {
+    S.submitting = false;
+    S.stable = { sig: '', n: 0, since: 0 };
+  }
+}
+
+async function requestApproval() {
+  const team = S.room.teams[S.teamId];
+  await DB.update(S.pin, { ['approvals/' + S.teamId]: { idx: team.idx, ts: DB.now(), name: team.name } });
+  toast('ส่งคำขอให้ครูตรวจที่หน้าจอหลักแล้ว');
+}
+
+/* ----- ผลการตรวจ AR / โหมดจำลอง → ตัดสินและเปลี่ยนโจทย์อัตโนมัติ ----- */
+function onDetect(det) {
+  S.det = det;
+  const room = S.room, team = room && room.teams && room.teams[S.teamId];
+  const playing = room && team && room.meta.status === 'running' && team.status === 'playing' && team.startedAt && DB.now() >= team.startedAt;
+  const ms = playing ? missionById(toArr(room.meta.missionIds)[team.idx]) : null;
+  S.ev = ms ? evaluate(det.placements, ms) : null;
+
+  const cs = $('cam-status');
+  if (S.sim.on) {
+    cs.className = 'chip warn';
+    cs.textContent = '🎹 โหมดจำลองเปียโนทำงานอยู่';
+  } else if (!S.stream) {
+    cs.className = 'chip neutral';
+    cs.textContent = 'ยังไม่เปิดกล้อง';
+  } else if (det.calibrated) {
+    cs.className = 'chip ok';
+    cs.textContent = det.heldAnchor ? '✓ ล็อกพิกัดกระดาษไว้แล้ว (ป้องกันมือบังมุม)' : `✓ จับพิกัดมุมกระดาษได้ ${det.anchorsN}/4 มุม`;
+  } else {
+    cs.className = 'chip bad';
+    cs.textContent = `เห็นมุมกระดาษ ${det.anchorsN}/4 · ต้องเห็นอย่างน้อย 3 มุม`;
+  }
+
+  if (!playing) return;
+
+  const cls = t => !S.ev ? 'neutral' : S.ev.correct.includes(t) ? 'ok' : S.ev.misplaced.includes(t) ? 'bad' : S.ev.extra.includes(t) ? 'warn' : 'neutral';
+  const placed = det.placements.filter(p => p.keyId);
+  const keyDispName = kid => kid === 'C2' ? "C'" : kid;
+  $('m-detect').innerHTML = placed.length
+    ? placed.map(p => `<span class="chip ${cls(p.token)}">${esc(tokenLabel(p.token))} <span class="opacity-70 text-[10px]">@คีย์ ${esc(keyDispName(p.keyId))}</span></span>`).join('')
+    : '<span class="text-xs text-gray-500">ยังไม่พบเบี้ยโน้ตบนคีย์เปียโน</span>';
+
+  const fb = $('m-feedback'), holdEl = $('m-hold-progress'), ev = S.ev;
+  if (!det.calibrated) {
+    fb.textContent = 'หันกล้องให้เห็นมุมกระดาษอย่างน้อย 3 มุม และดึงมือออกหลังวางเบี้ยเสร็จ';
+    holdEl.textContent = '';
+  } else if (!placed.length) {
+    fb.textContent = S.sim.on ? 'แตะบนคีย์เปียโนจำลองด้านบนเพื่อวางเบี้ยโน้ตให้ครบตามโจทย์' : 'วางเบี้ยโน้ตให้ QR อยู่บนคีย์เปียโน แล้วถือกล้องให้นิ่ง';
+    holdEl.textContent = '';
+  } else if (ev.ok) {
+    fb.textContent = '🎉 วางโน้ตถูกต้องครบทุกตัว! ถือค้างไว้สักครู่เพื่อบันทึกคะแนน…';
+  } else {
+    fb.textContent = `วางถูกตำแหน่ง ${ev.correct.length}/${ev.need} ตัว`
+      + (ev.misplaced.length ? ` · วางผิดคีย์ ${ev.misplaced.length} ตัว` : '')
+      + (ev.extra.length ? ` · เบี้ยเกิน ${ev.extra.length} ตัว` : '');
+    holdEl.textContent = '';
+  }
+
+  // Stability Filter (ป้องกันภาพกะพริบก่อนส่งคำตอบ)
+  if (det.calibrated && ev && ev.ok && !S.submitting) {
+    const sig = placed.map(p => p.token + '@' + p.keyId).sort().join('|'), nowp = performance.now();
+    if (S.stable.sig === sig) S.stable.n++; else S.stable = { sig, n: 1, since: nowp };
+    const need = S.sim.on ? 1 : CFG.STABLE_SCANS, minMs = S.sim.on ? 250 : CFG.STABLE_MS;
+    const pct = Math.min(100, Math.round(((nowp - S.stable.since) / minMs) * 100));
+    holdEl.textContent = `กำลังล็อกคำตอบ ${pct}%`;
+    if (S.stable.n >= need && nowp - S.stable.since >= minMs) {
+      holdEl.textContent = '✓ บันทึกสำเร็จ!';
+      submitResult(team.idx, 'solved');
+    }
+  } else if (!(ev && ev.ok)) {
+    S.stable = { sig: '', n: 0, since: 0 };
+  }
+}
+
+/* ----- กล้อง + ระบบสแกน AR (พร้อมโหมดประหยัดพลังงาน & Anchor Persistence) ----- */
+const W = { c: document.createElement('canvas'), x: null, s: document.createElement('canvas'), sx: null, sheet: null, lastH: 0 };
+
+async function startCamera(facing) {
+  stopCamera();
+  const err = $('cam-err'); err.classList.add('hidden');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    err.textContent = 'เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง หรือไม่ได้เปิดผ่าน https:// (สามารถกดใช้ "คีย์บอร์ดจำลอง" แทนได้)';
+    err.classList.remove('hidden');
+    return;
+  }
+  if (facing) S.facing = facing;
+  const idealW = S.ecoMode ? 1280 : 1920, idealH = S.ecoMode ? 720 : 1080;
+  try {
+    S.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: S.facing }, width: { ideal: idealW }, height: { ideal: idealH } },
+      audio: false
+    });
+    const v = $('cam'); v.srcObject = S.stream; await v.play();
+    $('cam-idle').classList.add('hidden');
+    $('btn-flip').classList.remove('hidden');
+    $('btn-eco').classList.remove('hidden');
+    sSet('arpq_cam_ok', '1');
+    const tok = ++S.scanTok; scanLoop(tok);
+  } catch (e) {
+    S.stream = null;
+    err.textContent = e && e.name === 'NotAllowedError'
+      ? 'ไม่ได้รับอนุญาตให้ใช้กล้อง กรุณากดอนุญาตในเบราว์เซอร์ หรือใช้ปุ่ม "คีย์บอร์ดจำลอง"'
+      : 'เปิดกล้องไม่สำเร็จ (' + (e && e.message || e) + ') สามารถใช้โหมดคีย์บอร์ดจำลองแทนได้ครับ';
+    err.classList.remove('hidden');
+    $('cam-idle').classList.remove('hidden');
+  }
+}
+
+function toggleEcoMode() {
+  S.ecoMode = !S.ecoMode;
+  $('btn-eco').textContent = S.ecoMode ? '🌱 ประหยัดแบต (720p)' : '⚡ โหมดปกติ (HD)';
+  toast(S.ecoMode ? 'เปิดโหมดประหยัดพลังงาน (720p) ลดอาการเครื่องร้อนบนมือถือรุ่นเก่า' : 'สลับเป็นโหมดความละเอียดสูง (Full HD)');
+  if (S.stream) startCamera();
+}
+
+function stopCamera() {
+  S.scanTok++; W.sheet = null;
+  if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
+  const v = $('cam'); if (v) v.srcObject = null;
+  const o = $('overlay'); if (o && o.getContext) o.getContext('2d').clearRect(0, 0, o.width, o.height);
+  if ($('cam-idle')) $('cam-idle').classList.remove('hidden');
+  if ($('btn-flip')) $('btn-flip').classList.add('hidden');
+  if ($('btn-eco')) $('btn-eco').classList.add('hidden');
+}
+
+function flipCamera() { startCamera(S.facing === 'environment' ? 'user' : 'environment'); }
+
+async function scanLoop(tok) {
+  const intervalMs = S.ecoMode ? 175 : 130;
+  while (S.scanTok === tok && S.stream) {
+    const t0 = performance.now();
+    if (!S.sim.on) {
+      try {
+        const det = scanFrame();
+        onDetect(det);
+        drawOverlay(det);
+      } catch (e) { console.error(e); }
+    }
+    await new Promise(r => setTimeout(r, Math.max(45, intervalMs - (performance.now() - t0))));
+  }
+}
+
+function bbox(pts, pad, vw, vh) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  pts.forEach(p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+  const d = pad * Math.max(x1 - x0, y1 - y0);
+  x0 = Math.max(0, Math.floor(x0 - d)); y0 = Math.max(0, Math.floor(y0 - d));
+  x1 = Math.min(vw, Math.ceil(x1 + d)); y1 = Math.min(vh, Math.ceil(y1 + d));
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+}
+
+function decodeIn(b) {
+  if (b.w < 28 || b.h < 28) return null;
+  const d = W.x.getImageData(b.x, b.y, b.w, b.h);
+  const r = jsQR(d.data, b.w, b.h, { inversionAttempts: 'dontInvert' });
+  if (r) { r.ox = b.x; r.oy = b.y; }
+  return r;
+}
+
+const qrCorners = (r, ox, oy, k = 1) => {
+  const L = r.location;
+  return [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map(p => [(p.x + ox) / k, (p.y + oy) / k]);
+};
+
+function trackAnchors(vw, vh) {
+  const out = {};
+  for (const id of Object.keys(ANCHOR.centers)) {
+    const q = anchorPaperCorners(id).map(p => applyH(W.sheet.Hp2i, p));
+    const r = decodeIn(bbox(q, 0.75, vw, vh)); if (!r) continue;
+    const pl = parsePayload(r.data);
+    if (pl && pl.kind === 'anchor' && pl.id === id) out[id] = qrCorners(r, r.ox, r.oy);
+  }
+  return out;
+}
+
+function acquireAnchors(vw, vh) {
+  const maxDim = S.ecoMode ? 960 : 1280;
+  const sc = Math.min(1, maxDim / vw), w = Math.round(vw * sc), h = Math.round(vh * sc);
+  if (W.s.width !== w || W.s.height !== h) {
+    W.s.width = w; W.s.height = h;
+    W.sx = W.s.getContext('2d', { willReadFrequently: true });
+  }
+  W.sx.drawImage(W.c, 0, 0, w, h);
+  const img = W.sx.getImageData(0, 0, w, h), out = {};
+  for (let i = 0; i < 8; i++) {
+    const r = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' }); if (!r) break;
+    const L = r.location, pts = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner];
+    const pl = parsePayload(r.data);
+    if (pl && pl.kind === 'anchor') out[pl.id] = qrCorners(r, 0, 0, sc);
+    const b = bbox(pts.map(p => [p.x, p.y]), 0.08, w, h);
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+      const o = (y * w + x) * 4;
+      img.data[o] = img.data[o+1] = img.data[o+2] = 128; img.data[o+3] = 255;
+    }
+    if (Object.keys(out).length === 4) break;
+  }
+  return out;
+}
+
+function scanTokens(vw, vh, sheet) {
+  const found = {};
+  for (const k of KEYS) {
+    const R = k.rect, q = [[R.x,R.y],[R.x+R.w,R.y],[R.x+R.w,R.y+R.h],[R.x,R.y+R.h]].map(p => applyH(sheet.Hp2i, p));
+    const r = decodeIn(bbox(q, 0.12, vw, vh)); if (!r) continue;
+    const pl = parsePayload(r.data); if (!pl || pl.kind !== 'token' || found[pl.token]) continue;
+    const c = qrCorners(r, r.ox, r.oy);
+    const cx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4;
+    const cy = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
+    const pp = applyH(sheet.Hi2p, [cx, cy]);
+    found[pl.token] = { token: pl.token, keyId: hitKey(pp[0], pp[1], pl.token), corners: c };
+  }
+  return Object.values(found);
+}
+
+function scanFrame() {
+  const v = $('cam'), vw = v.videoWidth, vh = v.videoHeight, now = performance.now();
+  if (!vw || v.readyState < 2) return { calibrated: false, anchorsN: 0, placements: [], tokens: [] };
+  if (W.c.width !== vw || W.c.height !== vh) {
+    W.c.width = vw; W.c.height = vh;
+    W.x = W.c.getContext('2d', { willReadFrequently: true });
+    const o = $('overlay'); o.width = vw; o.height = vh;
+  }
+  W.x.drawImage(v, 0, 0);
+  let anchors = (W.sheet && now - W.lastH < 5000) ? trackAnchors(vw, vh) : {};
+  if (Object.keys(anchors).length < 3) anchors = Object.assign(acquireAnchors(vw, vh), anchors);
+  const sheet = fitSheet(anchors);
+  let heldAnchor = false;
+  if (sheet && sheet.err < 6.5) {
+    W.sheet = sheet; W.lastH = now; W.anchors = anchors;
+  } else if (W.sheet && now - W.lastH < CFG.ANCHOR_HOLD_MS) {
+    // อัปเกรด: หากมือนักเรียนบังมุมกระดาษชั่วคราวขณะวางเบี้ย ให้ใช้พิกัดกระดาษล่าสุดต่อได้อีก 4.5 วินาที
+    heldAnchor = true;
+  } else {
+    W.sheet = null;
+  }
+  if (!W.sheet) return { calibrated: false, anchorsN: Object.keys(anchors).length, placements: [], tokens: [] };
+  const tokens = scanTokens(vw, vh, W.sheet);
+  return {
+    calibrated: true,
+    heldAnchor,
+    anchorsN: sheet ? sheet.n : Object.keys(anchors).length,
+    placements: tokens.filter(t => t.keyId).map(t => ({ token: t.token, keyId: t.keyId })),
+    tokens,
+    sheet: W.sheet
+  };
+}
+
+function drawOverlay(det) {
+  const o = $('overlay'), g = o.getContext('2d');
+  g.clearRect(0, 0, o.width, o.height);
+  if (!det.calibrated || !det.sheet) return;
+  const H = det.sheet.Hp2i, lw = Math.max(2, o.height / 360);
+  g.lineWidth = lw;
+  KEYS.forEach(k => {
+    const R = k.rect, q = [[R.x,R.y],[R.x+R.w,R.y],[R.x+R.w,R.y+R.h],[R.x,R.y+R.h]].map(p => applyH(H, p));
+    g.beginPath(); q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+    g.strokeStyle = k.black ? 'rgba(245,197,66,.85)' : 'rgba(255,255,255,.38)';
+    g.stroke();
+  });
+  const ev = S.ev;
+  const col = t => !ev ? '#38bdf8' : ev.correct.includes(t) ? '#10b981' : ev.misplaced.includes(t) ? '#ef4444' : ev.extra.includes(t) ? '#f59e0b' : '#38bdf8';
+  const fontSize = Math.round(o.height / 22);
+  g.font = `700 ${fontSize}px Kanit, sans-serif`;
+  g.textBaseline = 'bottom';
+  det.tokens.forEach(t => {
+    const c = col(t.token);
+    g.strokeStyle = c; g.lineWidth = lw * 2.2;
+    g.beginPath(); t.corners.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.stroke();
+    const label = `${tokenLabel(t.token)} (${t.keyId === 'C2' ? "C'" : (t.keyId || '?')})`;
+    g.fillStyle = 'rgba(11,15,25,0.82)';
+    const tw = g.measureText(label).width;
+    g.fillRect(t.corners[0][0] - 4, t.corners[0][1] - fontSize - 6, tw + 8, fontSize + 4);
+    g.fillStyle = c;
+    g.fillText(label, t.corners[0][0], t.corners[0][1] - 4);
+  });
+}
+
+/* ----- โหมดจำลองคีย์บอร์ดเปียโน (พร้อมเสียงโน้ตจริงเมื่อแตะวางเบี้ย) ----- */
+function buildSim() {
+  const kb = $('sim-kb'); if (kb.children.length) return;
+  const disp = { C:'C', D:'D', E:'E', F:'F', G:'G', A:'A', B:'B', C2:"C'" };
+  KEYS.filter(k => !k.black).forEach(k => {
+    const d = document.createElement('div');
+    d.className = 'sim-w'; d.dataset.k = k.id;
+    d.innerHTML = `<i class="key-hint">${disp[k.id]}</i><span></span>`;
+    d.onclick = () => simClick(k.id);
+    kb.appendChild(d);
+  });
+  KEYS.filter(k => k.black).forEach(k => {
+    const d = document.createElement('div');
+    d.className = 'sim-b'; d.dataset.k = k.id;
+    d.style.left = ((k.rect.x - KB.x0) / KB.w * 100) + '%';
+    d.style.width = (k.rect.w / KB.w * 100) + '%';
+    d.innerHTML = '<span></span>';
+    d.onclick = e => { e.stopPropagation(); simClick(k.id); };
+    kb.appendChild(d);
+  });
+}
+
+function simClick(id) {
+  const k = keyById(id), opts = [''].concat(k.accepts), cur = opts.indexOf(S.sim.map[id] || '');
+  const nx = opts[(cur + 1) % opts.length];
+  if (nx) {
+    S.sim.map[id] = nx;
+    if (NOTE_FREQ[nx]) playPianoNote(NOTE_FREQ[nx], 0, 0.35, 0.14);
+  } else {
+    delete S.sim.map[id];
+  }
+  document.querySelectorAll('#sim-kb [data-k]').forEach(el => {
+    const tok = S.sim.map[el.dataset.k];
+    el.querySelector('span').textContent = tok ? tokenLabel(tok) : '';
+  });
+  onDetect(simDet());
+}
+
+function simDet() {
+  return {
+    calibrated: true, anchorsN: 4, tokens: [],
+    placements: Object.entries(S.sim.map).map(([keyId, token]) => ({ token, keyId }))
+  };
+}
+
+function toggleSim() {
+  S.sim.on = !S.sim.on; buildSim();
+  $('sim-board').classList.toggle('hidden', !S.sim.on);
+  $('cam-wrap').classList.toggle('hidden', S.sim.on);
+  $('btn-sim').textContent = S.sim.on ? '📷 สลับไปใช้กล้อง AR' : '🧪 โหมดจำลอง';
+  clearInterval(S.sim.timer);
+  if (S.sim.on) {
+    S.sim.timer = setInterval(() => onDetect(simDet()), 250);
+    onDetect(simDet());
+  } else {
+    clearSim();
+  }
+}
+
+function clearSim() {
+  S.sim.map = {};
+  document.querySelectorAll('#sim-kb [data-k] span').forEach(s => s.textContent = '');
+}
+
+function stopSim() {
+  if (S.sim.on) {
+    S.sim.on = false;
+    clearInterval(S.sim.timer);
+    $('sim-board').classList.add('hidden');
+    $('cam-wrap').classList.remove('hidden');
+    $('btn-sim').textContent = '🧪 โหมดจำลอง';
+    clearSim();
+  }
+}
+
+/* =====================================================================
+   พิมพ์อุปกรณ์ (อัปเกรดเพิ่มจุดเล็งคีย์ดำ & ขยายขนาด QR)
+   ===================================================================== */
+function qrPath(text, x, y, size) {
+  const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+  const n = qr.getModuleCount(), cs = size / n; let d = '';
+  for (let r = 0; r < n; r++) {
+    let c = 0;
+    while (c < n) {
+      if (qr.isDark(r, c)) {
+        const s = c; while (c < n && qr.isDark(r, c)) c++;
+        const w = (c - s) * cs;
+        d += `M${(x + s*cs).toFixed(3)} ${(y + r*cs).toFixed(3)}h${w.toFixed(3)}v${cs.toFixed(3)}h-${w.toFixed(3)}z`;
+      } else c++;
+    }
+  }
+  return `<path d="${d}" fill="#000" shape-rendering="crispEdges"/>`;
+}
+
+function pianoSheetSVG(allLabels) {
+  let s = `<svg class="sheet-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SHEET.w} ${SHEET.h}" width="${SHEET.w}mm" height="${SHEET.h}mm" font-family="Kanit, Sarabun, sans-serif">`;
+  s += `<rect width="${SHEET.w}" height="${SHEET.h}" fill="#fff"/>`;
+  Object.entries(ANCHOR.centers).forEach(([id, [cx, cy]]) => {
+    const r = ANCHOR.size / 2;
+    s += `<rect x="${cx-r-2}" y="${cy-r-2}" width="${ANCHOR.size+4}" height="${ANCHOR.size+4}" fill="#fff"/>`
+       + qrPath(`APQ:${id}:paperpiano-quest`, cx - r, cy - r, ANCHOR.size);
+  });
+  s += `<text x="${SHEET.w/2}" y="21" text-anchor="middle" font-size="8.5" font-weight="700" fill="#b3121f">AR Paper-Piano Interactive Quest (v2.0)</text>`;
+  s += `<text x="${SHEET.w/2}" y="30" text-anchor="middle" font-size="4.2" fill="#333">โรงเรียนไทรเดี่ยววิทยา · ดนตรี ม.5 · วางเบี้ยให้ QR อยู่ตรงกรอบเล็งบนคีย์ และอย่าให้มือบัง QR มุมทั้ง 4</text>`;
+  const names = { C:'C', D:'D', E:'E', F:'F', G:'G', A:'A', B:'B', C2:"C'" };
+
+  // คีย์ขาว
+  KEYS.filter(k => !k.black).forEach(k => {
+    const R = k.rect;
+    s += `<rect x="${R.x}" y="${R.y}" width="${R.w}" height="${R.h}" fill="#fff" stroke="#111" stroke-width=".6"/>`;
+    // กรอบประจุดวางเบี้ยบนคีย์ขาว
+    s += `<rect x="${R.x + (R.w-22)/2}" y="${R.y + R.h - 38}" width="22" height="22" rx="2" fill="none" stroke="#cbd5e1" stroke-width=".35" stroke-dasharray="1.5 1"/>`;
+    if (allLabels || k.id === 'C' || k.id === 'C2') {
+      s += `<text x="${R.x + R.w/2}" y="${R.y + R.h - 5}" text-anchor="middle" font-size="7" font-weight="600" fill="#888">${names[k.id]}</text>`;
+    }
+  });
+
+  // คีย์ดำ (ขยายเป็น 28mm พร้อมจุดเล็งสีขาวตรงกลางเพื่อแก้ปัญหาแปะเบี้ยเอียง)
+  KEYS.filter(k => k.black).forEach(k => {
+    const R = k.rect;
+    s += `<rect x="${R.x}" y="${R.y}" width="${R.w}" height="${R.h}" rx="2" fill="#111"/>`;
+    s += `<rect x="${R.x + (R.w-21)/2}" y="${R.y + R.h - 32}" width="21" height="21" rx="1.5" fill="none" stroke="#64748b" stroke-width=".4" stroke-dasharray="1.5 1"/>`;
+    if (allLabels) {
+      s += `<text x="${R.x + R.w/2}" y="${R.y + R.h - 4}" text-anchor="middle" font-size="4.2" font-weight="600" fill="#e2e8f0">${k.accepts.map(tokenLabel).join('/')}</text>`;
+    }
+  });
+
+  s += `<text x="${SHEET.w/2}" y="${KB.y0 + KB.h + 11}" text-anchor="middle" font-size="4" fill="#555">คำแนะนำ: พิมพ์ลงกระดาษการ์ดขาวด้าน (180 แกรมขึ้นไป) หรือทาบแผ่นฟิวเจอร์บอร์ดด้านหลังเพื่อป้องกันกระดาษโค้งงอ</text>`;
+  return s + '</svg>';
+}
+
+function tokenSVG(t) {
+  const col = t.includes('#') ? '#b3121f' : /^[A-G]b$/.test(t) ? '#1d4ed8' : '#111';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 32" width="26mm" height="32mm" font-family="Kanit, sans-serif">
+    <rect x=".2" y=".2" width="25.6" height="31.6" rx="1.5" fill="#fff" stroke="#666" stroke-width=".35" stroke-dasharray="1.4 .9"/>
+    ${qrPath('APQ:' + t, 2.5, 2, 21)}
+    <text x="13" y="29.5" text-anchor="middle" font-size="7.8" font-weight="700" fill="${col}">${esc(tokenLabel(t))}</text>
+  </svg>`;
+}
+
+function tokensHTML(sets) {
+  const all = []; for (let i = 0; i < sets; i++) all.push(...TOKENS);
+  const per = 48, pages = []; for (let i = 0; i < all.length; i += per) pages.push(all.slice(i, i + per));
+  return pages.map(p => `<div class="tok-page">${p.map(tokenSVG).join('')}</div>`).join('');
+}
+
+function renderPreview() {
+  $('pr-preview').innerHTML =
+    `<div class="mb-4">${pianoSheetSVG($('pr-labels').checked)}</div>` +
+    `<p class="text-xs font-semibold text-gray-600 mb-2">ชุดเบี้ยสัญกรณ์โน้ต 18 ตัว (ขยายขนาดเป็น 26×32 มม. อ่านง่ายขึ้น):</p>` +
+    `<div class="flex gap-1.5 flex-wrap">${TOKENS.map(tokenSVG).join('')}</div>`;
+  $('pr-labels').onchange = renderPreview;
+  $('pr-sets').onchange = renderPreview;
+}
+
+function printSheet(kind) {
+  const root = $('print-root');
+  let style = document.getElementById('page-style');
+  if (!style) { style = document.createElement('style'); style.id = 'page-style'; document.head.appendChild(style); }
+  if (kind === 'piano') {
+    style.textContent = '@page{size:A4 landscape;margin:0}';
+    root.innerHTML = pianoSheetSVG($('pr-labels').checked);
+  } else {
+    const n = Math.max(1, Math.min(12, parseInt($('pr-sets').value, 10) || 1));
+    style.textContent = '@page{size:A4 portrait;margin:0}';
+    root.innerHTML = tokensHTML(n);
+  }
+  toast('กำลังเตรียมหน้าสำหรับพิมพ์ (หากใช้งานในหน้าต่างตัวอย่าง ให้ดาวน์โหลดไฟล์ HTML ไปเปิดในเบราว์เซอร์เพื่อสั่งพิมพ์)');
+  setTimeout(() => { try { window.print(); } catch (e) {} }, 150);
+  window.onafterprint = () => { root.innerHTML = ''; };
+}
+
+/* =====================================================================
+   คู่มือการใช้งานและสรุปการอัปเกรด
+   ===================================================================== */
+function renderHelp() {
+  const b = (t, body) => `<div class="panel p-5"><h2 class="text-lg font-semibold text-white mb-2">${t}</h2>${body}</div>`;
+
+  let savedConfig = { databaseURL: '', apiKey: '', projectId: '', appId: '' };
+  try {
+    const raw = localStorage.getItem('arpq_fb_config');
+    if (raw) Object.assign(savedConfig, JSON.parse(raw));
+  } catch(e){}
+
+  const setupForm = `
+    <div class="bg-black/30 p-4 rounded-xl border border-gray-800 mt-3 flex flex-col gap-3">
+      <p class="font-semibold text-sm text-yellow-300">⚙️ ตั้งค่าคลาวด์ส่งคะแนนสด (Dynamic Live Cloud Setup)</p>
+      <p class="text-xs text-gray-400">คุณครูสามารถระบุรายละเอียดของ Firebase Realtime Database เพื่อให้นักเรียนแต่ละกลุ่มส่งคะแนนสดขึ้นบอร์ดโปรเจกเตอร์ได้โดยตรง โดยข้อมูลนี้จะถูกส่งไปที่มือถือนักเรียนเมื่อสแกน QR Code (ไม่ต้องแก้ไขไฟล์โค้ดใดๆ)</p>
+      <div>
+        <label class="lbl">Firebase Database URL *</label>
+        <input id="cfg-fb-db" class="input !py-2 text-xs font-mono" value="${esc(savedConfig.databaseURL)}" placeholder="เช่น about:invalid#zPythonSafez">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="lbl">API Key (ถ้ามี)</label>
+          <input id="cfg-fb-key" class="input !py-2 text-xs font-mono" value="${esc(savedConfig.apiKey)}" placeholder="AIzaSy...">
+        </div>
+        <div>
+          <label class="lbl">Project ID (ถ้ามี)</label>
+          <input id="cfg-fb-proj" class="input !py-2 text-xs font-mono" value="${esc(savedConfig.projectId)}" placeholder="เช่น my-music-quest">
+        </div>
+      </div>
+      <div>
+        <label class="lbl">App ID (ถ้ามี)</label>
+        <input id="cfg-fb-id" class="input !py-2 text-xs font-mono" value="${esc(savedConfig.appId)}" placeholder="เช่น 1:12345:web:abcd...">
+      </div>
+      <div class="flex gap-2 justify-end mt-2">
+        <button class="btn btn-ghost !py-1.5 !px-3 text-xs" onclick="clearDbConfig()">❌ รีเซ็ตเป็นออฟไลน์</button>
+        <button class="btn btn-gold !py-1.5 !px-4 text-xs" onclick="saveDbConfig()">💾 บันทึกและเริ่มระบบใหม่</button>
+      </div>
+    </div>
+  `;
+
+  $('help-body').innerHTML =
+    b('🛠️ สรุป 4 จุดที่อัปเกรดและแก้ไขบัคในเวอร์ชัน v2.0',
+      `<ul class="list-disc pl-5 space-y-2">
+        <li><b>แก้ปัญหาพิกัดคีย์ดำแคบ (Black-Key Hitbox Expansion):</b> ปรับเรขาคณิตคีย์ดำบนกระดาษให้กว้างขึ้นเป็น <code>28mm</code> และเพิ่มรัศมีดูดพิกัด (Buffer Zone <code>+4.5mm</code>) เฉพาะเบี้ยโน้ตชาร์ป/แฟลต (♯/♭) ทำให้นักเรียนวางเบี้ยเหลื่อมขอบคีย์ดำได้โดยไม่ถูกตัดเป็นผิดคีย์</li>
+        <li><b>แก้ปัญหามือบังมุมกระดาษ (Homography Anchor Persistence):</b> ระบบจดจำเมทริกซ์ระนาบกระดาษไว้ชั่วคราว <code>4.5 วินาที</code> แม้จังหวะที่นักเรียนเอื้อมมือไปวางเบี้ยแล้วบัง QR มุมกระดาษไป 1–2 มุม กล้องที่ถือไว้จะยังตรวจเบี้ยต่อได้ทันที</li>
+        <li><b>แก้ปัญหาเครื่องร้อน/กระตุกบนมือถือรุ่นประหยัด (Eco 720p Mode):</b> เพิ่มปุ่มสลับโหมดประหยัดพลังงานบนจอนักเรียน ลดภาระการถอดรหัสภาพของ <code>jsQR</code> บนมือถือระดับเริ่มต้น</li>
+        <li><b>อัปเกรดคลังโจทย์ 18 ด่าน (4–6 ตัวโน้ต) & เสียงเปียโนจริง:</b> ปรับปรุงคลังภารกิจทั้ง 18 ข้อให้มีจำนวนโน้ต 4–6 ตัวตามโครงสร้างหลักสูตร ผสม Natural, Sharp (♯), Flat (♭) พร้อมเสียงคอร์ดเปียโนสังเคราะห์ตามความถี่โน้ตจริงเมื่อตอบถูก</li>
+      </ul>`) +
+    b('Live Cloud: ตั้งค่าระบบคลาวด์ส่งคะแนนสดด้วยตนเอง (ไม่ต้องแก้ไขโค้ด)',
+      `<p class="text-sm text-gray-300">กรอกข้อมูล Firebase ด้านล่างนี้เพื่อเปิดใช้งานระบบแข่งขันหลายกลุ่มแบบเรียลไทม์:</p>${setupForm}`) +
+    b('1) วิธีทดสอบใช้งานทันทีในหน้าต่างนี้',
+      `<p>คุณครูสามารถกดปุ่ม <b>"🚀 เริ่มจำลองเป็นนักเรียน"</b> ที่หน้าแรก แล้วลองแตะวางเบี้ยโน้ตบนคีย์บอร์ดจำลอง เมื่อวางครบตามโจทย์ ระบบจะเล่นเสียงคอร์ดเปียโน หยุดเวลา คำนวณคะแนน (300 หักวินาทีละ 1) และเปลี่ยนไปข้อถัดไปอัตโนมัติ โดยสามารถกดสลับไปดู <b>"📽️ จอครู"</b> ด้านบนเพื่อดูคะแนนอัปเดตแบบเรียลไทม์ได้เลยครับ</p>`) +
+    b('2) การนำไปใช้จริงหลายเครื่องพร้อมกันในห้องเรียน (Firebase Realtime Database)',
+      `<ol class="list-decimal pl-5 space-y-1">
+        <li>เข้าที่ <b>console.firebase.google.com</b> สร้างโปรเจกต์ใหม่ แล้วเปิดใช้งาน <b>Realtime Database</b> (โหมด Test mode)</li>
+        <li>คัดลอกรายละเอียดคีย์เชื่อมต่อมาใส่ในฟอร์มด้านบน แล้วกดปุ่ม "บันทึกและเริ่มระบบใหม่"</li>
+        <li>อัปโหลดแอปพลิเคชันขึ้นเว็บโฮสติ้งที่เป็น <b>https://</b> (เช่น GitHub Pages) เพื่อให้นักเรียนสแกนและส่งคะแนนเข้าจอครูได้ทันที</li>
+      </ol>`);
+}
+
+/* ฟังก์ชันสำหรับการตั้งค่า Firebase UI */
+window.saveDbConfig = function() {
+  const dbUrl = $('cfg-fb-db').value.trim();
+  const apiKey = $('cfg-fb-key').value.trim();
+  const projId = $('cfg-fb-proj').value.trim();
+  const appId = $('cfg-fb-id').value.trim();
+
+  if (!dbUrl) {
+    toast('กรุณากรอก Firebase Database URL');
+    return;
+  }
+
+  const config = {
+    apiKey: apiKey || '',
+    databaseURL: dbUrl,
+    projectId: projId || '',
+    appId: appId || ''
+  };
+
+  try {
+    localStorage.setItem('arpq_fb_config', JSON.stringify(config));
+    toast('บันทึกข้อมูลสำเร็จ! กำลังเชื่อมโยงระบบใหม่...');
+    setTimeout(() => { location.hash = '#home'; location.reload(); }, 1200);
+  } catch (e) {
+    toast('บันทึกไม่สำเร็จ: ' + e.message);
+  }
+};
+
+window.clearDbConfig = function() {
+  try {
+    localStorage.removeItem('arpq_fb_config');
+    toast('ลบการตั้งค่าเรียบร้อยแล้ว กำลังกลับสู่โหมดออฟไลน์...');
+    setTimeout(() => { location.hash = '#home'; location.reload(); }, 1200);
+  } catch (e) {
+    toast('รีเซ็ตไม่สำเร็จ');
+  }
+};
+
+/* ---------- เริ่มต้น ---------- */
+window.addEventListener('hashchange', route);
+window.addEventListener('load', route);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S.room && S.stage === 'play' && sGet('arpq_cam_ok') && !S.stream && !S.sim.on) startCamera();
+});
+</script>
+</body>
+</html>
